@@ -1,0 +1,588 @@
+// ============================================================
+// APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
+// ============================================================
+const VERSION = 'V02';
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const speicher = {
+  lies(k, std) { try { const v = localStorage.getItem('gangbild.' + k); return v ? JSON.parse(v) : std; } catch { return std; } },
+  schreib(k, v) { try { localStorage.setItem('gangbild.' + k, JSON.stringify(v)); return true; } catch (e) { protokoll('Speichern fehlgeschlagen: ' + e.message, 'fehler'); return false; } }
+};
+const fmt = (v, d = 1) => Number.isFinite(v) ? v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
+const vz = (v, d = 1) => Number.isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), d) : '–';
+const uhr = (ms) => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const tagSchluessel = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const herunterladen = (name, inhalt, typ) => { const b = inhalt instanceof Blob ? inhalt : new Blob([inhalt], { type: typ }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+const STATUS = { auffaellig: ['ernst', 'Auffällig'], unauffaellig: ['gut', 'Unauffällig'], warnung: ['warn', 'Warnung'], info: ['info', 'Hinweis'], alarm: ['krit', 'Alarm'], hinweis: ['warn', 'Hinweis'] };
+const statusHtml = (s) => { const [k, w] = STATUS[s] || STATUS.info; return `<span class="status ${k}"><i></i>${w}</span>`; };
+
+// ---------- Ablaufprotokoll ----------
+const protokollEintraege = [];
+function protokoll(text, typ = 'info') {
+  const e = { zeit: Date.now(), text, typ }; protokollEintraege.unshift(e); if (protokollEintraege.length > 300) protokollEintraege.pop();
+  const li = document.createElement('li'); if (typ === 'fehler') li.className = 'fehler';
+  li.innerHTML = `<time>${new Date(e.zeit).toLocaleTimeString('de-DE')}</time>${esc(text)}`;
+  const l = $('protokollListe'); l.prepend(li); while (l.children.length > 300) l.lastChild.remove();
+  if (typ === 'fehler') { const z = $('zaehlerFehler'); z.hidden = false; z.textContent = String(protokollEintraege.filter(x => x.typ === 'fehler').length); }
+}
+window.addEventListener('error', (e) => protokoll('Fehler: ' + e.message, 'fehler'));
+window.addEventListener('unhandledrejection', (e) => protokoll('Fehler: ' + (e.reason?.message || e.reason), 'fehler'));
+
+// ---------- Regelwerk laden ----------
+let RW = ladeRegelwerk();
+function ladeRegelwerk() {
+  const std = JSON.parse(JSON.stringify(REGELWERK_STANDARD));
+  const gesp = speicher.lies('regelwerk', null);
+  if (gesp?.regeln) for (const r of std.regeln) { const g = gesp.regeln.find(x => x.id === r.id); if (g?.parameter) for (const k of Object.keys(r.parameter)) if (Number.isFinite(g.parameter[k])) r.parameter[k] = g.parameter[k]; }
+  return std;
+}
+
+// ---------- Navigation, Leiste, Theme ----------
+const ANSICHTEN = ['gang', 'ergebnis', 'box', 'verlauf', 'regeln', 'anleitung'];
+function zeige(ziel) {
+  for (const a of ANSICHTEN) $('ansicht-' + a).hidden = a !== ziel;
+  document.querySelectorAll('.eintrag[data-ziel]').forEach(b => { if (b.dataset.ziel === ziel) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  if (ziel === 'ergebnis') zeichneErgebnis();
+  if (ziel === 'verlauf') zeichneVerlauf();
+  if (ziel === 'regeln') zeichneRegeln();
+  if (window.matchMedia('(max-width: 600px)').matches) setzeLeiste(false);
+  $('inhalt').scrollTo?.(0, 0); window.scrollTo(0, 0);
+}
+document.querySelectorAll('.eintrag[data-ziel]').forEach(b => b.addEventListener('click', () => zeige(b.dataset.ziel)));
+function setzeLeiste(offen) {
+  $('leiste').dataset.offen = String(offen); $('menueKnopf').setAttribute('aria-expanded', String(offen));
+  document.body.dataset.leiste = offen ? 'offen' : 'zu'; speicher.schreib('leiste', offen);
+  setTimeout(neuZeichnen, 480);
+}
+$('menueKnopf').addEventListener('click', () => setzeLeiste($('leiste').dataset.offen !== 'true'));
+$('messGruppe').querySelector('summary').addEventListener('click', (e) => { if ($('leiste').dataset.offen !== 'true') { e.preventDefault(); setzeLeiste(true); $('messGruppe').open = true; } });
+$('protokollKnopf').addEventListener('click', () => setzePanel($('protokollPanel').dataset.offen !== 'true'));
+$('protokollZu').addEventListener('click', () => setzePanel(false));
+function setzePanel(offen) { $('protokollPanel').dataset.offen = String(offen); $('protokollKnopf').setAttribute('aria-expanded', String(offen)); if (offen) { $('zaehlerFehler').hidden = true; $('protokollZu').focus(); } }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('protokollPanel').dataset.offen === 'true') { setzePanel(false); $('protokollKnopf').focus(); } });
+function setzeTheme(dunkel, merken = true) {
+  document.documentElement.dataset.theme = dunkel ? 'dark' : 'light'; $('nachtSchalter').setAttribute('aria-checked', String(dunkel));
+  if (merken) speicher.schreib('theme', dunkel ? 'dark' : 'light'); neuZeichnen();
+}
+$('nachtSchalter').addEventListener('click', () => setzeTheme(document.documentElement.dataset.theme !== 'dark'));
+$('transparenzSchalter').addEventListener('click', () => { const an = $('transparenzSchalter').getAttribute('aria-checked') !== 'true'; $('transparenzSchalter').setAttribute('aria-checked', String(an)); document.documentElement.dataset.transparenz = an ? 'reduziert' : ''; speicher.schreib('transparenz', an); });
+function initOberflaeche() {
+  const th = speicher.lies('theme', null);
+  setzeTheme(th ? th === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches, false);
+  if (speicher.lies('transparenz', false)) $('transparenzSchalter').click();
+  const schmal = window.matchMedia('(max-width: 600px)').matches;
+  setzeLeiste(schmal ? false : speicher.lies('leiste', true));
+  $('versionAnzeige').textContent = VERSION;
+  protokoll(`Gangbild ${VERSION} gestartet`);
+}
+let zeichenTimer; window.addEventListener('resize', () => { clearTimeout(zeichenTimer); zeichenTimer = setTimeout(neuZeichnen, 150); });
+function neuZeichnen() {
+  if (!$('ansicht-ergebnis').hidden) zeichneErgebnis();
+  if (!$('ansicht-verlauf').hidden) zeichneVerlauf();
+  if (!$('ansicht-gang').hidden && G.geladen) zeichneVorschau();
+}
+
+// ============================================================
+// GANGANALYSE
+// ============================================================
+const G = { geladen: false, arbeitW: 0, arbeitH: 0, ziel: Gang.zielAusRgb(255, 43, 180, 18), bild: null, abbruch: false, laeuft: false, blobs: [] };
+const qv = $('quellVideo');
+const arbeit = document.createElement('canvas'); const actx = arbeit.getContext('2d', { willReadFrequently: true });
+const sucheZu = (t) => new Promise((res) => { let fertig = false; const ok = () => { if (fertig) return; fertig = true; qv.removeEventListener('seeked', ok); res(); }; qv.addEventListener('seeked', ok); qv.currentTime = Math.min(Math.max(0, t), qv.duration || t); setTimeout(ok, 3000); });
+
+$('videoDatei').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { await ladeVideo(f); } catch (err) { protokoll('Video konnte nicht geladen werden: ' + err.message, 'fehler'); $('videoInfo').textContent = 'Video konnte nicht geladen werden.'; }
+});
+async function ladeVideo(f) {
+  G.datei = f.name; G.geladen = false;
+  if (qv.src) URL.revokeObjectURL(qv.src);
+  qv.src = URL.createObjectURL(f);
+  await new Promise((res, rej) => { qv.onloadedmetadata = res; qv.onerror = () => rej(new Error('Format wird nicht unterstützt')); });
+  const sc = Math.min(1, 1080 / Math.min(qv.videoWidth, qv.videoHeight));
+  G.arbeitW = Math.round(qv.videoWidth * sc); G.arbeitH = Math.round(qv.videoHeight * sc);
+  arbeit.width = G.arbeitW; arbeit.height = G.arbeitH;
+  const fps = await erkenneFps();
+  if (fps) { $('fpsFeld').value = fps; $('fpsHinweis').textContent = `erkannt: ${fps} fps`; } else $('fpsHinweis').textContent = 'nicht erkannt – bitte prüfen';
+  $('zeitRegler').max = qv.duration.toFixed(2); $('zeitRegler').disabled = false;
+  $('startZeit').value = 0; $('endZeit').value = qv.duration.toFixed(2); $('startZeit').max = $('endZeit').max = qv.duration.toFixed(2);
+  $('videoInfo').textContent = `${f.name} · ${qv.videoWidth}×${qv.videoHeight} · ${fmt(qv.duration, 1)} s`;
+  if (Math.min(qv.videoWidth, qv.videoHeight) < 720) protokoll(`Geringe Auflösung (${qv.videoWidth}×${qv.videoHeight}) – für Messungen besser 1080p oder 4K.`, 'fehler');
+  G.geladen = true; $('auswerten').disabled = false; $('vorschauLeer').hidden = true; $('vorschau').hidden = false;
+  if (!$('pferdName').value) $('pferdName').value = f.name.replace(/\.[^.]+$/, '');
+  protokoll(`Video geladen: ${f.name} (${qv.videoWidth}×${qv.videoHeight}, ${fmt(qv.duration, 1)} s)`);
+  await geheZu(Math.min(1, qv.duration / 2));
+}
+async function erkenneFps() {
+  if (!('requestVideoFrameCallback' in HTMLVideoElement.prototype)) return null;
+  const zeiten = [];
+  try {
+    await new Promise((res) => {
+      const cb = (now, meta) => { zeiten.push(meta.mediaTime); if (zeiten.length < 25) qv.requestVideoFrameCallback(cb); else res(); };
+      qv.requestVideoFrameCallback(cb); qv.playbackRate = 1; qv.play().catch(res); setTimeout(res, 2500);
+    });
+  } finally { qv.pause(); }
+  const d = []; for (let i = 1; i < zeiten.length; i++) if (zeiten[i] > zeiten[i - 1]) d.push(zeiten[i] - zeiten[i - 1]);
+  const m = Sig.median(d); if (!Number.isFinite(m) || m <= 0) return null;
+  const roh = 1 / m, std = [24, 25, 30, 48, 50, 60, 100, 120, 240];
+  return std.reduce((b, s) => Math.abs(s - roh) < Math.abs(b - roh) ? s : b, 30);
+}
+async function geheZu(t) {
+  await sucheZu(t); actx.drawImage(qv, 0, 0, G.arbeitW, G.arbeitH);
+  G.bild = actx.getImageData(0, 0, G.arbeitW, G.arbeitH);
+  $('zeitRegler').value = t; $('zeitAnzeige').textContent = fmt(t, 2) + ' s';
+  erkenneVorschau();
+}
+function erkenneVorschau() {
+  if (!G.bild) return;
+  G.blobs = Gang.findeBlobs(G.bild.data, G.arbeitW, G.arbeitH, G.ziel);
+  const r = Gang.ordneZu(G.blobs);
+  const n = G.blobs.length;
+  $('erkennungInfo').textContent = n ? `${n} Punkt${n > 1 ? 'e' : ''} erkannt${r?.untenL ? ' · Fesseln gefunden' : ''}` : 'keine Punkte erkannt';
+  zeichneVorschau(r);
+}
+function zeichneVorschau(r = Gang.ordneZu(G.blobs)) {
+  const c = $('vorschau'), x = c.getContext('2d');
+  c.width = G.arbeitW; c.height = G.arbeitH; if (!G.bild) return;
+  x.putImageData(G.bild, 0, 0);
+  const lw = Math.max(2, G.arbeitW / 300), fs = Math.max(14, G.arbeitW / 45);
+  x.lineWidth = lw; x.font = `600 ${fs}px ${css('--schrift')}`;
+  const ring = (b, txt) => { if (!b) return; const rad = Math.max(8, Math.sqrt(b.a / Math.PI) * 2.2);
+    x.strokeStyle = css('--ring-hell'); x.lineWidth = lw + 2; x.beginPath(); x.arc(b.x, b.y, rad, 0, 7); x.stroke();
+    x.strokeStyle = css('--ring-dunkel'); x.lineWidth = lw; x.beginPath(); x.arc(b.x, b.y, rad, 0, 7); x.stroke();
+    if (txt) { const w = x.measureText(txt).width + 12; x.fillStyle = css('--overlay-grund'); x.fillRect(b.x + rad + 4, b.y - fs * 0.75, w, fs * 1.5); x.fillStyle = css('--overlay-text'); x.fillText(txt, b.x + rad + 10, b.y + fs * 0.35); } };
+  for (const b of G.blobs) ring(b, '');
+  if (r) { ring(r.prim, 'Hauptmarker'); ring(r.untenL, 'Fessel (Bild links)'); ring(r.untenR, 'Fessel (Bild rechts)'); ring(r.obenL, 'Hüfte (Bild links)'); ring(r.obenR, 'Hüfte (Bild rechts)'); }
+}
+$('zeitRegler').addEventListener('input', (e) => { if (G.geladen && !G.laeuft) geheZu(parseFloat(e.target.value)); });
+$('vorschau').addEventListener('click', (e) => {
+  if (!G.bild) return;
+  const c = e.currentTarget, rc = c.getBoundingClientRect();
+  const px = Math.round((e.clientX - rc.left) / rc.width * G.arbeitW), py = Math.round((e.clientY - rc.top) / rc.height * G.arbeitH);
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let y = py - 2; y <= py + 2; y++) for (let xx = px - 2; xx <= px + 2; xx++) { if (xx < 0 || y < 0 || xx >= G.arbeitW || y >= G.arbeitH) continue; const o = (y * G.arbeitW + xx) * 4; r += G.bild.data[o]; g += G.bild.data[o + 1]; b += G.bild.data[o + 2]; n++; }
+  setzeZiel(r / n, g / n, b / n);
+  protokoll(`Markerfarbe übernommen: rgb(${Math.round(r / n)}, ${Math.round(g / n)}, ${Math.round(b / n)})`);
+});
+function setzeZiel(r, g, b) {
+  G.ziel = Gang.zielAusRgb(r, g, b, +$('toleranz').value);
+  const hex = '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  $('farbWahl').value = hex; $('farbprobe').style.background = hex; erkenneVorschau();
+}
+$('farbWahl').addEventListener('input', (e) => { const h = e.target.value; setzeZiel(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)); });
+$('toleranz').addEventListener('input', (e) => { $('tolAnzeige').textContent = e.target.value + '°'; G.ziel.tol = +e.target.value; erkenneVorschau(); });
+$('farbprobe').style.background = $('farbWahl').value;
+$('startSetzen').addEventListener('click', () => $('startZeit').value = (+$('zeitRegler').value).toFixed(2));
+$('endeSetzen').addEventListener('click', () => $('endZeit').value = (+$('zeitRegler').value).toFixed(2));
+$('abbrechen').addEventListener('click', () => { G.abbruch = true; });
+$('auswerten').addEventListener('click', werteAus);
+
+async function werteAus() {
+  const fps = +$('fpsFeld').value, start = +$('startZeit').value, ende = Math.min(+$('endZeit').value, qv.duration);
+  const richtung = document.querySelector('input[name="richtung"]:checked').value, markerMm = +$('markerMm').value;
+  if (!(ende > start)) { $('laufStatus').textContent = 'Ende muss nach dem Start liegen.'; return; }
+  const n = Math.floor((ende - start) * fps); G.laeuft = true; G.abbruch = false;
+  $('auswerten').disabled = true; $('abbrechen').hidden = false; $('fortschritt').hidden = false; $('fortschritt').value = 0;
+  protokoll(`Auswertung gestartet: ${fmt(start, 2)}–${fmt(ende, 2)} s, ${n} Bilder`);
+  const frames = [], t0 = performance.now();
+  try {
+    for (let i = 0; i < n; i++) {
+      if (G.abbruch) throw new Error('Abgebrochen.');
+      const t = start + (i + 0.5) / fps;
+      await sucheZu(t); actx.drawImage(qv, 0, 0, G.arbeitW, G.arbeitH);
+      const img = actx.getImageData(0, 0, G.arbeitW, G.arbeitH);
+      frames.push({ t, blobs: Gang.findeBlobs(img.data, G.arbeitW, G.arbeitH, G.ziel) });
+      if (i % 10 === 0) { $('fortschritt').value = i / n; $('laufStatus').textContent = `Bild ${i} von ${n}`; $('auswerten').textContent = `Auswertung ${Math.round(i / n * 100)} %`; }
+    }
+    const k = Gang.verarbeite(frames, { fps, markerMm, richtung, H: G.arbeitH });
+    const m = { id: 'm' + Date.now(), datum: new Date().toISOString(), pferd: $('pferdName').value.trim() || 'Pferd', datei: G.datei, start, ende, k };
+    MESS.unshift(m); speichereMessungen(); MESS_AUSWAHL = m.id;
+    protokoll(`Auswertung fertig in ${fmt((performance.now() - t0) / 1000, 1)} s: ${k.bereich}, ${k.n} Zyklen`);
+    $('laufStatus').textContent = 'Fertig.'; zeige('ergebnis');
+  } catch (err) { $('laufStatus').textContent = err.message; protokoll('Auswertung: ' + err.message, 'fehler'); }
+  finally { G.laeuft = false; $('auswerten').disabled = false; $('auswerten').textContent = 'Abschnitt auswerten'; $('abbrechen').hidden = true; $('fortschritt').hidden = true; }
+}
+
+// ---------- Messungen speichern & anzeigen ----------
+let MESS = speicher.lies('messungen', []), MESS_AUSWAHL = MESS[0]?.id || null;
+function speichereMessungen() { MESS = MESS.slice(0, 40); speicher.schreib('messungen', MESS); aktualisiereMessListe(); }
+function staffeln(el) { if (!el) return; el.classList.add('staffel'); [...el.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 12))); }
+function aktualisiereMessListe() {
+  $('zaehlerMess').textContent = MESS.length;
+  $('messListe').innerHTML = MESS.slice(0, 12).map(m => { const b = Gang.bewerte(m.k, RW); const [k, w] = STATUS[b.status] || STATUS.info;
+    return `<li><button class="eintrag unter" data-mess="${m.id}" title="${esc(m.pferd)} · ${m.k.bereich} · ${w}"><span class="status ${k}" style="border:0;padding:0"><i></i></span><span class="label">${esc(m.pferd)} · ${m.k.bereich === 'Vorhand' ? 'vorn' : 'hinten'} · ${new Date(m.datum).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}</span></button></li>`; }).join('') || '<li class="klein gedimmt label" style="padding:6px 10px">noch keine</li>';
+  staffeln($('messListe'));
+  $('messListe').querySelectorAll('[data-mess]').forEach(b => b.addEventListener('click', () => { MESS_AUSWAHL = b.dataset.mess; zeige('ergebnis'); }));
+}
+aktualisiereMessListe();
+
+function zeichneErgebnis() {
+  const m = MESS.find(x => x.id === MESS_AUSWAHL) || MESS[0];
+  $('ergebnisLeer').hidden = !!m; $('gesamtKarte').hidden = !m; $('messKarte').hidden = !m; if (!m) return;
+  const k = m.k, vorn = k.bereich === 'Vorhand', N = vorn ? ['HDmin', 'HDmax'] : ['PDmin', 'PDmax'];
+  const ges = Gang.gesamt(MESS.filter(x => x.pferd === m.pferd), RW);
+  $('gesamtKarte').innerHTML = `<div class="karte-kopf"><h2>Gesamtbewertung · ${esc(m.pferd)}</h2><span class="klein gedimmt">jüngste Messung von vorn und von hinten</span></div>
+    <ul class="befunde">${ges.befunde.map(b => `<li class="befund">${statusHtml(b.status)}<div>${esc(b.text)}<div class="regel">Regel ${b.regel}</div></div></li>`).join('')}</ul>`;
+  const bw = Gang.bewerte(k, RW);
+  $('messKarte').innerHTML = `<div class="karte-kopf"><div><h2>${esc(m.pferd)} · ${k.bereich} (${vorn ? 'Kopf, von vorn' : 'Kruppe, von hinten'})</h2>
+      <p class="klein gedimmt">${new Date(m.datum).toLocaleString('de-DE')} · ${esc(m.datei || '')} · ${fmt(m.start, 1)}–${fmt(m.ende, 1)} s · Richtung ${k.richtungQuelle}</p></div>${statusHtml(bw.status)}</div>
+    <div class="kacheln">
+      <div class="kachel"><span class="name">${N[0]} (Stützphase)</span><span class="wert">${vz(k.dmin.mittel)} mm</span><span class="klein gedimmt">± ${fmt(k.dmin.sd)} mm</span></div>
+      <div class="kachel"><span class="name">${N[1]} (Abfußen)</span><span class="wert">${vz(k.dmax.mittel)} mm</span><span class="klein gedimmt">± ${fmt(k.dmax.sd)} mm</span></div>
+      <div class="kachel"><span class="name">Bewegungszyklen</span><span class="wert">${k.n}</span><span class="klein gedimmt">Ø ${fmt(k.zyklusDauer, 2)} s</span></div>
+      <div class="kachel"><span class="name">Auflösung</span><span class="wert">${fmt(k.mmProPx)} mm</span><span class="klein gedimmt">pro Pixel</span></div>
+      <div class="kachel"><span class="name">Seitenzuordnung</span><span class="wert">${k.seiteBekannt ? Math.round(k.uebereinstimmung * 100) + ' %' : 'offen'}</span><span class="klein gedimmt">${k.seiteBekannt ? 'über Fesselmarker' : 'keine Fesselmarker'}</span></div>
+      ${k.hhd ? `<div class="kachel"><span class="name">Hüfthöcker-Hub (R−L)</span><span class="wert">${vz(k.hhd.mittel)} mm</span><span class="klein gedimmt">± ${fmt(k.hhd.sd)} mm</span></div>` : ''}
+    </div>
+    <ul class="befunde">${bw.befunde.map(b => `<li class="befund">${statusHtml(b.status)}<div>${esc(b.text)}<div class="regel">Regel ${b.regel}</div></div></li>`).join('')}</ul>
+    <h3>Vertikalbewegung ${vorn ? 'Kopf' : 'Kruppe'} (ohne Trend)</h3>
+    <div class="diagramm"><canvas id="dSignal" height="200" role="img" aria-label="Vertikalbewegung über die Zeit mit Tiefpunkten"></canvas><div class="tooltip" id="tipSignal"></div></div>
+    <div class="legende"><span><i style="background:var(--serie1);border-radius:50%"></i>Tiefpunkt, Stütze links</span><span><i style="background:var(--serie2)"></i>Tiefpunkt, Stütze rechts</span></div>
+    <h3>${N[0]} und ${N[1]} je Bewegungszyklus</h3>
+    <div class="diagramm"><canvas id="dZyklen" height="180" role="img" aria-label="Asymmetrie je Bewegungszyklus mit Grenzwertband"></canvas><div class="tooltip" id="tipZyklen"></div></div>
+    <div class="legende"><span><i style="background:var(--text);border-radius:50%"></i>${N[0]}</span><span><i style="border:2px solid var(--text);border-radius:50%;width:8px;height:8px"></i>${N[1]}</span><span><i style="background:var(--aktiv)"></i>Bereich unter dem Grenzwert</span><span class="gedimmt">oben = rechts, unten = links</span></div>
+    <details class="aufklapp"><summary>Werte als Tabelle</summary><div class="tabelle-huelle"><table><thead><tr><th>Zyklus</th><th>Zeit (s)</th><th>Dauer (s)</th><th>${N[0]} (mm)</th><th>${N[1]} (mm)</th><th>Hub (mm)</th>${k.hhd ? '<th>Hüfte R−L (mm)</th>' : ''}</tr></thead><tbody>
+      ${k.zyklen.map((z, i) => `<tr><td>${i + 1}</td><td>${fmt(z.t, 2)}</td><td>${fmt(z.dauer, 2)}</td><td>${vz(z.dmin)}</td><td>${vz(z.dmax)}</td><td>${fmt(z.hub)}</td>${k.hhd ? `<td>${vz(z.hhd)}</td>` : ''}</tr>`).join('')}</tbody></table></div></details>
+    <div class="zeile"><button class="knopf" id="csvMess">Als CSV herunterladen</button><button class="knopf leise halten" id="loescheMess" title="Zum Löschen 1 s halten">Halten zum Löschen</button></div>`;
+  document.querySelectorAll('#gesamtKarte .befunde, #messKarte .befunde, #messKarte .kacheln').forEach(staffeln);
+  zeichneSignal(k); zeichneZyklen(k, vorn ? RW.regeln.find(r => r.id === 'V1').parameter.grenzwert_mm : RW.regeln.find(r => r.id === 'H1').parameter.grenzwert_mm);
+  $('csvMess').onclick = () => { const z = k.zyklen.map((z, i) => [i + 1, z.t, z.dauer, z.dmin, z.dmax, z.hub, z.hhd ?? ''].join(';'));
+    const s = k.signal.t.map((t, i) => [t, k.signal.h[i]].join(';'));
+    herunterladen(`${m.pferd}_${k.bereich}_${m.datum.slice(0, 10)}.csv`, `# ${m.pferd} ${k.bereich} ${m.datum}\nZyklus;t_s;Dauer_s;${N[0]}_mm;${N[1]}_mm;Hub_mm;Huefte_R-L_mm\n${z.join('\n')}\n\nt_s;Hoehe_mm\n${s.join('\n')}\n`.replace(/\./g, ','), 'text/csv'); };
+  $('loescheMess').addEventListener('gehalten', () => { MESS = MESS.filter(x => x.id !== m.id); MESS_AUSWAHL = MESS[0]?.id; speichereMessungen(); zeichneErgebnis(); protokoll('Messung gelöscht'); });
+}
+$('exportAlle').addEventListener('click', () => herunterladen(`gangbild_messungen_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ version: VERSION, messungen: MESS }, null, 1), 'application/json'));
+$('importMess').addEventListener('change', async (e) => { try { const d = JSON.parse(await e.target.files[0].text()); const neu = (d.messungen || []).filter(m => m.k && !MESS.some(x => x.id === m.id)); MESS = [...neu, ...MESS]; speichereMessungen(); zeichneErgebnis(); protokoll(`${neu.length} Messungen importiert`); } catch (err) { protokoll('Import fehlgeschlagen: ' + err.message, 'fehler'); } });
+
+// ---------- Diagramme (Canvas) ----------
+function leinwand(c) { const dpr = window.devicePixelRatio || 1, w = c.clientWidth || 600, h = +c.getAttribute('height'); c.style.height = h + 'px'; c.width = w * dpr; c.height = h * dpr; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return { x, w, h }; }
+function achsen(x, w, h, rd, yMin, yMax, xMin, xMax, xEinheit, yEinheit) {
+  const text = css('--text'); x.font = `12px ${css('--schrift')}`; x.fillStyle = text; x.globalAlpha = 0.74;
+  const sy = (v) => rd.t + (h - rd.t - rd.b) * (1 - (v - yMin) / (yMax - yMin)), sx = (v) => rd.l + (w - rd.l - rd.r) * (v - xMin) / (xMax - xMin);
+  const schritt = (span) => { const r = span / 4, p = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map(m => m * p).find(s => s >= r); };
+  const ys = schritt(yMax - yMin); x.strokeStyle = text; x.textAlign = 'right';
+  for (let v = Math.ceil(yMin / ys) * ys; v <= yMax; v += ys) { const y = sy(v); x.globalAlpha = 0.1; x.beginPath(); x.moveTo(rd.l, y); x.lineTo(w - rd.r, y); x.stroke(); x.globalAlpha = 0.74; x.fillText(fmt(v, 0), rd.l - 6, y + 4); }
+  const xs = schritt(xMax - xMin); x.textAlign = 'center';
+  for (let v = Math.ceil(xMin / xs) * xs; v <= xMax; v += xs) x.fillText(fmt(v, xs < 1 ? 1 : 0), sx(v), h - rd.b + 16);
+  x.textAlign = 'left'; x.fillText(yEinheit, 4, 12); x.textAlign = 'right'; x.fillText(xEinheit, w - rd.r, h - 4); x.globalAlpha = 1;
+  return { sx, sy };
+}
+function tooltip(tip, c, px, py, html) { tip.innerHTML = html; tip.style.opacity = 1; const w = tip.offsetWidth; tip.style.left = Math.min(Math.max(0, px + 12), c.clientWidth - w) + 'px'; tip.style.top = Math.max(0, py - 40) + 'px'; }
+function zeichneSignal(k) {
+  const c = $('dSignal'); if (!c) return; const { x, w, h } = leinwand(c), s = k.signal; if (!s.t.length) return;
+  const rd = { l: 40, r: 10, t: 18, b: 24 }; const hv = s.h.filter(Number.isFinite); const lim = Math.max(10, ...hv.map(Math.abs)) * 1.1;
+  const { sx, sy } = achsen(x, w, h, rd, -lim, lim, s.t[0], s.t[s.t.length - 1], 's', 'mm');
+  x.strokeStyle = css('--text'); x.globalAlpha = 0.85; x.lineWidth = 2; x.lineJoin = 'round'; x.beginPath();
+  s.t.forEach((t, i) => i ? x.lineTo(sx(t), sy(s.h[i])) : x.moveTo(sx(t), sy(s.h[i]))); x.stroke(); x.globalAlpha = 1;
+  const ring = css('--flaeche');
+  for (const m of s.minima) { if (!m.seite) continue; const px = sx(s.t[m.i]), py = sy(s.h[m.i]);
+    x.fillStyle = m.seite === 'L' ? css('--serie1') : css('--serie2'); x.strokeStyle = ring; x.lineWidth = 2; x.beginPath();
+    if (m.seite === 'L') x.arc(px, py, 5, 0, 7); else x.rect(px - 5, py - 5, 10, 10); x.fill(); x.stroke(); }
+  const tip = $('tipSignal');
+  c.onpointermove = (e) => { const r = c.getBoundingClientRect(), px = e.clientX - r.left; let bi = 0, bd = Infinity; s.t.forEach((t, i) => { const d = Math.abs(sx(t) - px); if (d < bd) { bd = d; bi = i; } });
+    tooltip(tip, c, px, e.clientY - r.top, `${fmt(s.t[bi], 2)} s · ${vz(s.h[bi])} mm`); };
+  c.onpointerleave = () => tip.style.opacity = 0;
+}
+function zeichneZyklen(k, g) {
+  const c = $('dZyklen'); if (!c) return; const { x, w, h } = leinwand(c), z = k.zyklen; if (!z.length) return;
+  const rd = { l: 40, r: 10, t: 18, b: 24 }; const lim = Math.max(g * 2, ...z.flatMap(q => [Math.abs(q.dmin), Math.abs(q.dmax)])) * 1.15;
+  const { sx, sy } = achsen(x, w, h, rd, -lim, lim, 0.5, z.length + 0.5, 'Zyklus', 'mm');
+  x.fillStyle = css('--aktiv'); x.fillRect(rd.l, sy(g), w - rd.l - rd.r, sy(-g) - sy(g));
+  x.strokeStyle = css('--text'); x.globalAlpha = 0.5; x.beginPath(); x.moveTo(rd.l, sy(0)); x.lineTo(w - rd.r, sy(0)); x.stroke(); x.globalAlpha = 1;
+  const ring = css('--flaeche'), t = css('--text');
+  z.forEach((q, i) => { const px = sx(i + 1);
+    x.fillStyle = t; x.strokeStyle = ring; x.lineWidth = 2; x.beginPath(); x.arc(px - 5, sy(q.dmin), 5, 0, 7); x.fill(); x.stroke();
+    x.strokeStyle = t; x.beginPath(); x.arc(px + 5, sy(q.dmax), 4.5, 0, 7); x.stroke(); });
+  const tip = $('tipZyklen');
+  c.onpointermove = (e) => { const r = c.getBoundingClientRect(), px = e.clientX - r.left; const i = Math.min(z.length - 1, Math.max(0, Math.round((px - rd.l) / (w - rd.l - rd.r) * z.length - 0.5)));
+    tooltip(tip, c, px, e.clientY - r.top, `Zyklus ${i + 1}: min ${vz(z[i].dmin)} mm · max ${vz(z[i].dmax)} mm`); };
+  c.onpointerleave = () => tip.style.opacity = 0;
+}
+
+// ============================================================
+// REGELWERK-ANSICHT
+// ============================================================
+const PARAM_NAMEN = { min: 'Minimum', kopf_mm_px: 'Kopf', becken_mm_px: 'Becken', min_s: 'Minimum', max_s: 'Maximum', min_quote: 'Mindestanteil', faktor: 'Faktor', grenzwert_mm: 'Grenzwert', hoehen_anteil: 'Höhenanteil', haltezeit_s: 'Haltezeit', ueberdeckung: 'Überdeckung', max_min: 'Maximum', anzahl: 'Anzahl', fenster_min: 'Zeitfenster', bewegung: 'Bewegung', dauer_s: 'Dauer', max_h: 'Maximum', min_min: 'Minimum', pause_min: 'Pause' };
+function zeichneRegeln() {
+  const gruppen = [...new Set(RW.regeln.map(r => r.gruppe))];
+  const fuelle = (txt, p) => esc(txt).replace(/\{(\w+)\}/g, (_, k) => `<strong>${fmt(p[k], Number.isInteger(p[k]) ? 0 : 2)}</strong>`);
+  $('regelListe').innerHTML = gruppen.map(g => `<h2 style="margin-top:8px">${esc(g)}</h2>` + RW.regeln.filter(r => r.gruppe === g).map(r => `
+    <div class="karte regel-karte"><div class="regel-kopf"><span class="regel-id">${r.id}</span><h3>${esc(r.titel)}</h3><span class="marke">${r.art}</span></div>
+      <p>Wenn ${fuelle(r.wenn, r.parameter)}, dann ${fuelle(r.dann, r.parameter)}</p>
+      ${Object.keys(r.parameter).length ? `<div class="raster">${Object.entries(r.parameter).map(([k, v]) => `<label class="feld">${PARAM_NAMEN[k] || k} <small>(${esc(r.einheit[k] || '')})</small><input type="number" step="any" data-regel="${r.id}" data-param="${k}" value="${v}"></label>`).join('')}</div>` : ''}
+      <p class="klein gedimmt">Begründung: ${esc(r.begruendung)}</p>
+      ${r.quelle ? `<p class="klein">Quelle: <a href="${esc(r.quelle.url)}" target="_blank" rel="noopener">${esc(r.quelle.text)}</a></p>` : '<p class="klein gedimmt">Quelle: eigene Festlegung dieser App (noch nicht validiert)</p>'}
+    </div>`).join('')).join('');
+}
+$('regelnSpeichern').addEventListener('click', () => {
+  document.querySelectorAll('#regelListe input[data-regel]').forEach(i => { const v = parseFloat(i.value); if (Number.isFinite(v)) RW.regeln.find(r => r.id === i.dataset.regel).parameter[i.dataset.param] = v; });
+  speicher.schreib('regelwerk', RW); BOX.logik?.setRegeln(RW); aktualisiereMessListe(); zeichneRegeln(); protokoll('Regelwerk gespeichert');
+});
+$('regelnZurueck').addEventListener('gehalten', () => { speicher.schreib('regelwerk', null); RW = ladeRegelwerk(); BOX.logik?.setRegeln(RW); zeichneRegeln(); aktualisiereMessListe(); protokoll('Regelwerk auf Standard zurückgesetzt'); });
+$('regelnExport').addEventListener('click', () => herunterladen('gangbild_regelwerk.json', JSON.stringify(RW, null, 2), 'application/json'));
+$('regelnImport').addEventListener('change', async (e) => { try { const d = JSON.parse(await e.target.files[0].text()); speicher.schreib('regelwerk', d); RW = ladeRegelwerk(); BOX.logik?.setRegeln(RW); zeichneRegeln(); protokoll('Regelwerk importiert'); } catch (err) { protokoll('Import fehlgeschlagen: ' + err.message, 'fehler'); } });
+
+// ============================================================
+// BOX LIVE
+// ============================================================
+const BOX = { laeuft: false, modell: null, stream: null, logik: null, kalibBis: 0, zoneModus: false, letztesBild: 0, aufnahme: null, vorher: null, letzteMessung: null };
+const lv = $('liveVideo');
+const bew = document.createElement('canvas'); bew.width = 160; bew.height = 90; const bctx = bew.getContext('2d', { willReadFrequently: true });
+const KALIB_KEY = 'box.kalibrierung';
+const ZUSTAND_NAME = { stehen: 'Stehen', liegen: 'Liegen', fressen: 'Fressen', unsichtbar: 'Nicht im Bild' };
+
+// IndexedDB für Clips und Standbilder
+const DB = {
+  db: null,
+  async oeffne() { if (this.db) return this.db; this.db = await new Promise((res, rej) => { const r = indexedDB.open('gangbild', 1); r.onupgradeneeded = () => { for (const s of ['clips', 'bilder']) { const st = r.result.createObjectStore(s, { keyPath: 'id', autoIncrement: true }); st.createIndex('tag', 'tag'); } }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); return this.db; },
+  async tx(store, mode, fn) { const db = await this.oeffne(); return new Promise((res, rej) => { const t = db.transaction(store, mode), s = t.objectStore(store); const r = fn(s); t.oncomplete = () => res(r?.result); t.onerror = () => rej(t.error); }); },
+  put(store, obj) { return this.tx(store, 'readwrite', s => s.add(obj)); },
+  async tag(store, tag) { const db = await this.oeffne(); return new Promise((res) => { const r = db.transaction(store).objectStore(store).index('tag').getAll(tag); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); }); },
+  del(store, id) { return this.tx(store, 'readwrite', s => s.delete(id)); },
+  async begrenze(store, max) { const db = await this.oeffne(); const keys = await new Promise(res => { const r = db.transaction(store).objectStore(store).getAllKeys(); r.onsuccess = () => res(r.result); }); for (const k of keys.slice(0, Math.max(0, keys.length - max))) await this.del(store, k); }
+};
+
+// Verlauf (Segmente, Ereignisse) über Sitzungen hinweg
+let VERLAUF = speicher.lies('box.verlauf', { segmente: [], ereignisse: [] });
+let VERLAUF_BASIS = null;
+function sichereVerlauf() {
+  if (!BOX.logik) return;
+  const grenze = Date.now() - 14 * 86400000;
+  VERLAUF = { segmente: [...VERLAUF_BASIS.segmente, ...BOX.logik.segmente].filter(s => s.ende > grenze), ereignisse: [...VERLAUF_BASIS.ereignisse, ...BOX.logik.ereignisse].filter(e => e.t > grenze) };
+  speicher.schreib('box.verlauf', VERLAUF);
+}
+
+async function kamerasAuflisten() {
+  try { const d = await navigator.mediaDevices.enumerateDevices(); const sel = $('kameraWahl'), alt = sel.value;
+    sel.innerHTML = '<option value="">Standardkamera</option>' + d.filter(x => x.kind === 'videoinput').map((x, i) => `<option value="${x.deviceId}">${esc(x.label || 'Kamera ' + (i + 1))}</option>`).join(''); sel.value = alt; } catch { }
+}
+async function ladeModell() {
+  if (BOX.modell) return BOX.modell;
+  if (window.__detektorOverride) { BOX.modell = { detect: window.__detektorOverride }; $('modellStatus').textContent = 'Testdetektor aktiv'; return BOX.modell; }
+  $('modellStatus').textContent = 'KI-Modell wird geladen …'; $('liveFlaeche').classList.add('skelett');
+  const lade = (src) => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Laden fehlgeschlagen: ' + src)); document.head.append(s); });
+  await lade('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+  await lade('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+  const base = document.querySelector('input[name="modell"]:checked').value;
+  try { BOX.modell = await cocoSsd.load({ base }); } finally { $('liveFlaeche').classList.remove('skelett'); }
+  $('modellStatus').textContent = `KI-Modell bereit (${base === 'mobilenet_v2' ? 'genau' : 'schnell'})`; protokoll('KI-Modell geladen: COCO-SSD ' + base);
+  return BOX.modell;
+}
+const TIERE = { horse: 1, cow: 0.8, sheep: 0.7, dog: 0.6, bear: 0.6, elephant: 0.5, zebra: 0.8, giraffe: 0.4, cat: 0.4 };
+function waehlePferd(pred, vw, vh) {
+  let best = null, bs = 0;
+  for (const p of pred) { const g = TIERE[p.class]; if (!g || p.score < 0.3) continue; const s = p.score * g; if (s > bs) { bs = s; best = p; } }
+  if (!best) return null; const [x, y, w, h] = best.bbox; return { x: x / vw, y: y / vh, w: w / vw, h: h / vh, klasse: best.class, score: best.score };
+}
+function bewegung(box, zone) {
+  bctx.drawImage(lv, 0, 0, bew.width, bew.height); const d = bctx.getImageData(0, 0, bew.width, bew.height).data;
+  const g = new Uint8Array(bew.width * bew.height); for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10;
+  const vorher = BOX.vorher; BOX.vorher = g; if (!vorher) return { b: 0, z: 0 };
+  const anteil = (r) => { if (!r) return 0; const x0 = Math.max(0, Math.floor(r.x * bew.width)), x1 = Math.min(bew.width, Math.ceil((r.x + r.w) * bew.width)), y0 = Math.max(0, Math.floor(r.y * bew.height)), y1 = Math.min(bew.height, Math.ceil((r.y + r.h) * bew.height));
+    let n = 0, m = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * bew.width + x; n++; if (Math.abs(g[i] - vorher[i]) > 20) m++; } return n ? m / n : 0; };
+  return { b: anteil(box), z: zone ? anteil({ x: zone[0], y: zone[1], w: zone[2] - zone[0], h: zone[3] - zone[1] }) : 0 };
+}
+
+$('boxStart').addEventListener('click', starteBox);
+$('boxStopp').addEventListener('click', stoppeBox);
+async function starteBox() {
+  try {
+    $('boxStart').disabled = true; $('boxInfo').textContent = 'Kamera wird gestartet …';
+    BOX.audio = BOX.audio || new (window.AudioContext || window.webkitAudioContext)(); BOX.audio.resume();
+    const id = $('kameraWahl').value;
+    BOX.stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: id ? { exact: id } : undefined, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    lv.srcObject = BOX.stream; await lv.play(); lv.hidden = false; $('liveLeer').hidden = true; kamerasAuflisten();
+    await ladeModell();
+    BOX.logik = new BoxLogik(RW, speicher.lies(KALIB_KEY, { proben: [], zone: null }));
+    VERLAUF_BASIS = JSON.parse(JSON.stringify(VERLAUF));
+    BOX.laeuft = true; BOX.letztesBild = 0; BOX.vorher = null;
+    $('boxStopp').disabled = false; ['kalibStart', 'zoneZeichnen', 'zoneLoeschen'].forEach(k => $(k).disabled = false); $('zaehlerLive').hidden = false;
+    $('boxInfo').textContent = `${lv.videoWidth}×${lv.videoHeight}`; aktualisiereKalibInfo();
+    try { BOX.wake = await navigator.wakeLock?.request('screen'); } catch { }
+    protokoll('Box-Überwachung gestartet'); boxTakt();
+  } catch (err) { $('boxStart').disabled = false; $('boxInfo').textContent = err.message; protokoll('Box live: ' + err.message, 'fehler'); stoppeBox(true); }
+}
+function stoppeBox(still) {
+  BOX.laeuft = false; clearTimeout(BOX.timer); sichereVerlauf();
+  BOX.stream?.getTracks().forEach(t => t.stop()); BOX.stream = null; lv.hidden = true; $('liveLeer').hidden = false;
+  $('boxStart').disabled = false; $('boxStopp').disabled = true; $('zaehlerLive').hidden = true; ['kalibStart', 'zoneZeichnen', 'zoneLoeschen'].forEach(k => $(k).disabled = true);
+  setzeZustandChip('aus'); BOX.wake?.release?.(); if (still !== true) protokoll('Box-Überwachung gestoppt');
+}
+document.addEventListener('visibilitychange', async () => { if (BOX.laeuft && document.visibilityState === 'visible') { try { BOX.wake = await navigator.wakeLock?.request('screen'); } catch { } } });
+
+async function boxTakt() {
+  if (!BOX.laeuft) return; const t0 = performance.now();
+  try {
+    const vw = lv.videoWidth, vh = lv.videoHeight;
+    const pred = await BOX.modell.detect(lv, 10, 0.25);
+    const box = waehlePferd(pred, vw, vh), zone = BOX.logik.kalib.zone;
+    const bw = bewegung(box, zone);
+    const jetzt = Date.now();
+    if (BOX.kalibBis > jetzt && box) BOX.logik.kalibrierProbe(box);
+    if (BOX.kalibBis && BOX.kalibBis <= jetzt) { BOX.kalibBis = 0; speicher.schreib(KALIB_KEY, BOX.logik.kalib); aktualisiereKalibInfo(); protokoll(`Kalibrierung gespeichert (${BOX.logik.kalib.proben.length} Proben)`); }
+    const r = BOX.logik.takt(jetzt, { box, bewegung: bw.b, bewegungZone: bw.z });
+    BOX.letzteMessung = { box, r, bw };
+    $('kalibStart').textContent = BOX.kalibBis > jetzt ? `Kalibriert … ${Math.ceil((BOX.kalibBis - jetzt) / 1000)} s` : 'Stehhöhe kalibrieren (30 s)';
+    setzeZustandChip(r.zustand, r.seit);
+    $('liveWerte').textContent = box ? `Höhe ${Number.isFinite(r.anteil) ? Math.round(r.anteil * 100) + ' %' : '–'} · Bewegung ${Math.round(bw.b * 100)} % · ${box.klasse} ${Math.round(box.score * 100)} %` : 'kein Pferd erkannt';
+    zeichneLive(box, r);
+    for (const e of r.neueEreignisse) { protokoll(e.text); if ($('optClips').checked) nimmClipAuf(e.typ); }
+    for (const a of r.alarme) loeseAlarmAus(a);
+    if ($('optBilder').checked && jetzt - BOX.letztesBild >= +$('bildAbstand').value * 60000) { BOX.letztesBild = jetzt; sichereStandbild('regelmäßig'); }
+    if (jetzt - (BOX.letztesSichern || 0) > 10000) { BOX.letztesSichern = jetzt; sichereVerlauf(); }
+  } catch (err) { protokoll('Auswertung Box: ' + err.message, 'fehler'); }
+  const intervall = 1000 / Math.max(0.5, +$('takt').value || 2);
+  BOX.timer = setTimeout(boxTakt, Math.max(0, intervall - (performance.now() - t0)));
+}
+function setzeZustandChip(z, seit) {
+  const c = $('zustandChip'); c.className = 'zustand-chip z-' + z;
+  $('zustandText').textContent = z === 'aus' ? 'Aus' : `${ZUSTAND_NAME[z]}${seit ? ' · seit ' + Math.max(0, Math.round((Date.now() - seit) / 60000)) + ' min' : ''}`;
+}
+function zeichneLive(box, r) {
+  const c = $('liveUeber'), dpr = window.devicePixelRatio || 1, w = lv.clientWidth, h = lv.clientHeight;
+  c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.left = lv.offsetLeft + 'px'; c.style.top = lv.offsetTop + 'px';
+  c.width = w * dpr; c.height = h * dpr; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const zone = BOX.zoneEntwurf || BOX.logik?.kalib.zone;
+  if (zone) { x.setLineDash([6, 4]); x.strokeStyle = css('--zone'); x.lineWidth = 2; x.strokeRect(zone[0] * w, zone[1] * h, (zone[2] - zone[0]) * w, (zone[3] - zone[1]) * h); x.setLineDash([]);
+    x.font = `600 13px ${css('--schrift')}`; x.fillStyle = css('--overlay-grund'); x.fillRect(zone[0] * w, zone[1] * h - 20, 86, 20); x.fillStyle = css('--overlay-text'); x.fillText('Futterzone', zone[0] * w + 6, zone[1] * h - 6); }
+  if (box) { x.strokeStyle = css('--markierung'); x.lineWidth = 3; x.strokeRect(box.x * w, box.y * h, box.w * w, box.h * h);
+    const txt = ZUSTAND_NAME[r?.roh] || ''; x.font = `600 14px ${css('--schrift')}`; const tw = x.measureText(txt).width + 14;
+    x.fillStyle = css('--overlay-grund'); x.fillRect(box.x * w, Math.max(0, box.y * h - 24), tw, 24); x.fillStyle = css('--overlay-text'); x.fillText(txt, box.x * w + 7, Math.max(0, box.y * h - 24) + 17); }
+  if (BOX.kalibBis > Date.now()) { x.fillStyle = css('--overlay-grund'); x.fillRect(8, 8, 220, 28); x.fillStyle = css('--zone'); x.font = `600 13px ${css('--schrift')}`; x.fillText(`Kalibrierung … ${Math.ceil((BOX.kalibBis - Date.now()) / 1000)} s`, 16, 27); }
+}
+function aktualisiereKalibInfo() {
+  const k = BOX.logik?.kalib || speicher.lies(KALIB_KEY, { proben: [] });
+  $('kalibInfo').textContent = `${k.proben.length >= 10 ? 'Stehhöhe kalibriert (' + k.proben.length + ' Proben)' : 'Stehhöhe nicht kalibriert'}${k.zone ? ' · Futterzone gesetzt' : ' · keine Futterzone'}`;
+}
+$('kalibStart').addEventListener('click', () => { BOX.kalibBis = Date.now() + 30000; protokoll('Kalibrierung läuft 30 s – Pferd sollte stehen und sich in der Box bewegen'); });
+$('zoneLoeschen').addEventListener('gehalten', () => { if (!BOX.logik) return; BOX.logik.kalib.zone = null; speicher.schreib(KALIB_KEY, BOX.logik.kalib); aktualisiereKalibInfo(); protokoll('Futterzone gelöscht'); });
+$('zoneZeichnen').addEventListener('click', () => { BOX.zoneModus = !BOX.zoneModus; $('zoneZeichnen').setAttribute('aria-pressed', String(BOX.zoneModus)); $('zoneZeichnen').textContent = BOX.zoneModus ? 'Rechteck aufziehen …' : 'Futterzone einzeichnen'; });
+(() => {
+  const c = $('liveUeber'); let start = null;
+  const pos = (e) => { const r = c.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
+  c.addEventListener('pointerdown', (e) => { if (!BOX.zoneModus) return; start = pos(e); c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', (e) => { if (!start) return; const p = pos(e); BOX.zoneEntwurf = [Math.min(start[0], p[0]), Math.min(start[1], p[1]), Math.max(start[0], p[0]), Math.max(start[1], p[1])]; zeichneLive(BOX.letzteMessung?.box, BOX.letzteMessung?.r); });
+  c.addEventListener('pointerup', () => { if (!start) return; start = null; const z = BOX.zoneEntwurf; BOX.zoneEntwurf = null;
+    if (z && (z[2] - z[0]) > 0.02 && (z[3] - z[1]) > 0.02 && BOX.logik) { BOX.logik.kalib.zone = z; speicher.schreib(KALIB_KEY, BOX.logik.kalib); protokoll('Futterzone gespeichert'); }
+    BOX.zoneModus = false; $('zoneZeichnen').setAttribute('aria-pressed', 'false'); $('zoneZeichnen').textContent = 'Futterzone einzeichnen'; aktualisiereKalibInfo(); });
+})();
+
+// ---------- Alarme ----------
+function piep() {
+  if (!$('optTon').checked || !BOX.audio) return; const a = BOX.audio;
+  [0, 0.35, 0.7].forEach(dt => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination);
+    const t = a.currentTime + dt; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); o.start(t); o.stop(t + 0.3); });
+}
+async function loeseAlarmAus(a) {
+  protokoll(`${a.stufe === 'alarm' ? 'ALARM' : 'Hinweis'} (${a.regel}): ${a.titel} – ${a.text}`, a.stufe === 'alarm' ? 'fehler' : 'info');
+  $('alarmTitel').textContent = a.titel + ':'; $('alarmText').textContent = a.text; $('alarmband').dataset.aktiv = 'true';
+  $('alarmband').querySelector('.status').className = 'status ' + (a.stufe === 'alarm' ? 'krit' : 'warn'); $('alarmband').querySelector('.status').lastChild.textContent = a.stufe === 'alarm' ? 'Alarm' : 'Hinweis';
+  piep();
+  if ($('optMitteilung').checked && 'Notification' in window && Notification.permission === 'granted') { try { new Notification('Gangbild: ' + a.titel, { body: a.text, tag: a.regel }); } catch { } }
+  if ($('optHandy').checked) sendeHandy(a.titel, a.text).catch(err => protokoll('Handy-Mitteilung fehlgeschlagen: ' + err.message, 'fehler'));
+  if ($('optClips').checked) nimmClipAuf('alarm-' + a.regel);
+  sichereStandbild('alarm-' + a.regel);
+}
+$('alarmQuittieren').addEventListener('click', () => $('alarmband').dataset.aktiv = 'false');
+$('optMitteilung').addEventListener('change', async (e) => { if (e.target.checked && 'Notification' in window && Notification.permission !== 'granted') { const p = await Notification.requestPermission(); if (p !== 'granted') { e.target.checked = false; protokoll('Browser-Mitteilungen wurden nicht erlaubt', 'fehler'); } } speichereOptionen(); });
+function ntfyUrl(extra) { const s = $('ntfyServer').value.replace(/\/+$/, ''), t = $('ntfyThema').value.trim(); if (!t) throw new Error('Kein ntfy-Thema eingetragen'); const q = new URLSearchParams(extra); if ($('ntfyMail').value.trim()) q.set('email', $('ntfyMail').value.trim()); return `${s}/${encodeURIComponent(t)}?${q}`; }
+async function sendeHandy(titel, text) {
+  let bild = null; if ($('ntfyBild').checked && BOX.stream) bild = await standbildBlob();
+  const r = bild ? await fetch(ntfyUrl({ title: 'Gangbild: ' + titel, message: text, priority: 'high', tags: 'horse', filename: 'box.jpg' }), { method: 'PUT', body: bild })
+    : await fetch(ntfyUrl({ title: 'Gangbild: ' + titel, priority: 'high', tags: 'horse' }), { method: 'POST', body: text });
+  if (!r.ok) throw new Error('Server antwortet ' + r.status); protokoll('Handy-Mitteilung gesendet');
+}
+$('ntfyTest').addEventListener('click', async () => { const k = $('ntfyTest'); k.textContent = 'Wird gesendet …';
+  try { await sendeHandy('Test', 'Wenn du das liest, kommen Alarme auf dem Handy an.'); k.textContent = 'Gesendet ✓'; }
+  catch (err) { k.textContent = 'Fehlgeschlagen'; protokoll('Testnachricht fehlgeschlagen: ' + err.message, 'fehler'); }
+  setTimeout(() => k.textContent = 'Testnachricht senden', 3000); });
+const OPTIONEN = ['optTon', 'optMitteilung', 'optHandy', 'optClips', 'optBilder', 'clipDauer', 'bildAbstand', 'ntfyServer', 'ntfyThema', 'ntfyMail', 'ntfyBild', 'takt'];
+function speichereOptionen() { speicher.schreib('box.optionen', Object.fromEntries(OPTIONEN.map(k => [k, $(k).type === 'checkbox' ? $(k).checked : $(k).value]))); }
+(() => { const o = speicher.lies('box.optionen', {}); for (const k of OPTIONEN) if (k in o) { if ($(k).type === 'checkbox') $(k).checked = o[k]; else $(k).value = o[k]; }
+  if (!$('ntfyThema').value) $('ntfyThema').value = 'gangbild-' + Math.random().toString(36).slice(2, 10);
+  OPTIONEN.forEach(k => $(k).addEventListener('change', speichereOptionen)); speichereOptionen(); })();
+
+// ---------- Aufzeichnung ----------
+function standbildBlob() { const c = document.createElement('canvas'); c.width = lv.videoWidth; c.height = lv.videoHeight; c.getContext('2d').drawImage(lv, 0, 0); return new Promise(r => c.toBlob(r, 'image/jpeg', 0.75)); }
+async function sichereStandbild(anlass) { if (!BOX.stream) return; try { const b = await standbildBlob(); const t = Date.now(); await DB.put('bilder', { tag: tagSchluessel(t), t, anlass, blob: b }); DB.begrenze('bilder', 600); } catch (err) { protokoll('Standbild: ' + err.message, 'fehler'); } }
+function nimmClipAuf(anlass) {
+  if (!BOX.stream || BOX.aufnahme || !window.MediaRecorder) return;
+  const typ = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t)); if (!typ) return;
+  const teile = [], rec = new MediaRecorder(BOX.stream, { mimeType: typ, videoBitsPerSecond: 2_500_000 }), t = Date.now();
+  BOX.aufnahme = rec; rec.ondataavailable = (e) => e.data.size && teile.push(e.data);
+  rec.onstop = async () => { BOX.aufnahme = null; const blob = new Blob(teile, { type: typ }); try { await DB.put('clips', { tag: tagSchluessel(t), t, anlass, typ, blob }); DB.begrenze('clips', 150); protokoll(`Clip gespeichert (${anlass})`); } catch (err) { protokoll('Clip: ' + err.message, 'fehler'); } };
+  rec.start(1000); setTimeout(() => rec.state !== 'inactive' && rec.stop(), (+$('clipDauer').value || 20) * 1000);
+}
+
+// ============================================================
+// ZEITSTRAHL
+// ============================================================
+const Z_FARBE = { stehen: '--serie1', liegen: '--serie2', fressen: '--serie3', unsichtbar: '--neutral' };
+function aktuelleSegmente() { if (BOX.laeuft) sichereVerlauf(); return VERLAUF; }
+async function zeichneVerlauf() {
+  const v = aktuelleSegmente();
+  const tage = [...new Set([...v.segmente.map(s => tagSchluessel(s.start)), tagSchluessel(Date.now())])].sort().reverse();
+  const sel = $('tagWahl'), alt = sel.value; sel.innerHTML = tage.map(t => `<option value="${t}">${new Date(t + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}</option>`).join('');
+  sel.value = tage.includes(alt) ? alt : tage[0]; const tag = sel.value;
+  const von = new Date(tag + 'T00:00').getTime(), bis = von + 86400000;
+  const seg = v.segmente.filter(s => s.ende > von && s.start < bis), ev = v.ereignisse.filter(e => e.t >= von && e.t < bis);
+  const dauer = (z) => seg.filter(s => s.z === z).reduce((a, s) => a + Math.min(s.ende, bis) - Math.max(s.start, von), 0) / 60000;
+  const ueberwacht = seg.reduce((a, s) => a + Math.min(s.ende, bis) - Math.max(s.start, von), 0) / 60000;
+  const liegeSeg = seg.filter(s => s.z === 'liegen'), laengste = liegeSeg.reduce((m, s) => Math.max(m, s.ende - s.start), 0) / 60000;
+  const hm = (min) => min >= 60 ? `${Math.floor(min / 60)} h ${Math.round(min % 60)} min` : `${Math.round(min)} min`;
+  $('tagKacheln').innerHTML = [['Überwacht', hm(ueberwacht)], ['Liegen', hm(dauer('liegen'))], ['Stehen', hm(dauer('stehen'))], ['Fressen', hm(dauer('fressen'))], ['Hingelegt', ev.filter(e => e.typ === 'hinlegen').length + '×'], ['Längste Liegephase', hm(laengste)], ['Alarme', ev.filter(e => e.typ === 'alarm').length + '']]
+    .map(([n, w]) => `<div class="kachel"><span class="name">${n}</span><span class="wert">${w}</span></div>`).join('');
+  staffeln($('tagKacheln'));
+  $('zsLegende').innerHTML = Object.entries(Z_FARBE).map(([z, f]) => `<span><i style="background:var(${f})"></i>${ZUSTAND_NAME[z]}</span>`).join('') + '<span>▼ Hinlegen</span><span>◆ Unruhe</span><span>● Alarm</span>';
+  const c = $('zeitstrahl'), { x, w, h } = leinwand(c), rd = { l: 10, r: 10 }, sx = (t) => rd.l + (w - rd.l - rd.r) * (t - von) / 86400000;
+  const text = css('--text'); x.font = `12px ${css('--schrift')}`; x.fillStyle = css('--flaeche-tief'); x.fillRect(rd.l, 40, w - rd.l - rd.r, 40);
+  for (const s of seg) { x.fillStyle = css(Z_FARBE[s.z]); const a = sx(Math.max(s.start, von)), b = sx(Math.min(s.ende, bis)); x.fillRect(a, 40, Math.max(1, b - a - (b - a > 4 ? 2 : 0)), 40); }
+  x.fillStyle = text; x.globalAlpha = 0.74; x.textAlign = 'center';
+  for (let hh = 0; hh <= 24; hh += 3) { const px = sx(von + hh * 3600000); x.fillText(String(hh).padStart(2, '0') + ':00', Math.min(w - 22, Math.max(22, px)), 100); x.globalAlpha = 0.15; x.fillRect(px, 36, 1, 48); x.globalAlpha = 0.74; }
+  x.globalAlpha = 1;
+  for (const e of ev) { const px = sx(e.t); x.fillStyle = e.typ === 'alarm' ? css('--krit') : text; x.beginPath();
+    if (e.typ === 'hinlegen') { x.moveTo(px - 5, 20); x.lineTo(px + 5, 20); x.lineTo(px, 30); } else if (e.typ === 'unruhe') { x.moveTo(px, 18); x.lineTo(px + 5, 24); x.lineTo(px, 30); x.lineTo(px - 5, 24); } else if (e.typ === 'alarm') x.arc(px, 12, 5, 0, 7); else continue; x.fill(); }
+  const tip = $('zsTip');
+  c.onpointermove = (e) => { const r = c.getBoundingClientRect(), px = e.clientX - r.left, t = von + (px - rd.l) / (w - rd.l - rd.r) * 86400000; const s = seg.find(q => q.start <= t && q.ende >= t);
+    tooltip(tip, c, px, e.clientY - r.top, s ? `${ZUSTAND_NAME[s.z]} · ${uhr(s.start)}–${uhr(s.ende)} (${hm((s.ende - s.start) / 60000)})` : `${uhr(t)} · keine Überwachung`); };
+  c.onpointerleave = () => tip.style.opacity = 0;
+  $('ereignisTabelle').innerHTML = `<thead><tr><th>Zeit</th><th>Art</th><th>Text</th></tr></thead><tbody>${ev.map(e => `<tr><td>${uhr(e.t)}</td><td>${e.typ}</td><td style="text-align:left">${esc(e.text)}</td></tr>`).join('') || '<tr><td colspan="3">keine Ereignisse</td></tr>'}</tbody>`;
+  $('tagExport').onclick = () => herunterladen(`gangbild_box_${tag}.csv`, 'Zustand;Start;Ende;Dauer_min\n' + seg.map(s => [ZUSTAND_NAME[s.z], new Date(s.start).toLocaleString('de-DE'), new Date(s.ende).toLocaleString('de-DE'), ((s.ende - s.start) / 60000).toFixed(1).replace('.', ',')].join(';')).join('\n') + '\n\nZeit;Ereignis;Text\n' + ev.map(e => [new Date(e.t).toLocaleString('de-DE'), e.typ, e.text].join(';')).join('\n'), 'text/csv');
+  $('tagLoeschen').ongehalten = null; $('tagLoeschen').onclick = null; BOX.tagLoeschenTag = tag; $('tagLoeschen').__aktion = () => { VERLAUF.segmente = VERLAUF.segmente.filter(s => tagSchluessel(s.start) !== tag); VERLAUF.ereignisse = VERLAUF.ereignisse.filter(e => tagSchluessel(e.t) !== tag); if (VERLAUF_BASIS) VERLAUF_BASIS = JSON.parse(JSON.stringify(VERLAUF)); speicher.schreib('box.verlauf', VERLAUF); zeichneVerlauf(); };
+  // Galerien
+  try {
+    const [clips, bilder] = await Promise.all([DB.tag('clips', tag), DB.tag('bilder', tag)]);
+    const alteUrls = [...document.querySelectorAll('#clipGalerie video, #bildGalerie img')].map(el => el.src);
+    $('clipInfo').textContent = `${clips.length} Clips`; $('bildInfo').textContent = `${bilder.length} Bilder`;
+    $('clipGalerie').innerHTML = clips.reverse().map(c => `<figure><video src="${URL.createObjectURL(c.blob)}" controls preload="metadata"></video><figcaption>${uhr(c.t)} · ${esc(c.anlass)} <button class="knopf leise" data-dl="${c.id}">Laden</button></figcaption></figure>`).join('') || '<p class="gedimmt klein">keine Clips an diesem Tag</p>';
+    $('bildGalerie').innerHTML = bilder.reverse().slice(0, 300).map(b => `<figure><img src="${URL.createObjectURL(b.blob)}" alt="Standbild ${uhr(b.t)}" loading="lazy"><figcaption>${uhr(b.t)} · ${esc(b.anlass)}</figcaption></figure>`).join('') || '<p class="gedimmt klein">keine Standbilder an diesem Tag</p>';
+    setTimeout(() => alteUrls.forEach(u => URL.revokeObjectURL(u)), 1000);
+    $('clipGalerie').querySelectorAll('[data-dl]').forEach(btn => btn.onclick = () => { const c = clips.find(q => q.id === +btn.dataset.dl); herunterladen(`box_${tag}_${uhr(c.t).replace(':', '-')}.${c.typ.includes('mp4') ? 'mp4' : 'webm'}`, c.blob); });
+  } catch (err) { protokoll('Galerie: ' + err.message, 'fehler'); }
+}
+$('tagWahl').addEventListener('change', zeichneVerlauf);
+
+// ---------- R21: Halten-Knöpfe (Maus, Touch, Tastatur) ----------
+(() => {
+  let ziel = null, timer = null;
+  const stopp = () => { clearTimeout(timer); if (ziel) ziel.dataset.haelt = 'false'; ziel = null; };
+  const start = (k) => { stopp(); ziel = k; k.dataset.haelt = 'true'; timer = setTimeout(() => { const z = ziel; stopp(); z.dispatchEvent(new CustomEvent('gehalten')); z.__aktion?.(); }, 1000); };
+  document.addEventListener('pointerdown', (e) => { const k = e.target.closest('.knopf.halten'); if (k && !k.disabled) start(k); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, stopp, true));
+  document.addEventListener('keydown', (e) => { const k = e.target.closest?.('.knopf.halten'); if (k && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); start(k); } });
+  document.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') stopp(); });
+})();
+// ---------- Segmented Control mit gleitendem Indikator ----------
+function setzeIndikatoren() {
+  document.querySelectorAll('.segmente').forEach(seg => {
+    let ind = seg.querySelector('.indikator'); if (!ind) { ind = document.createElement('span'); ind.className = 'indikator'; seg.prepend(ind); seg.addEventListener('change', setzeIndikatoren); }
+    const l = seg.querySelector('input:checked')?.closest('label'); if (!l || !l.offsetWidth) return;
+    ind.style.width = l.offsetWidth + 'px'; ind.style.height = l.offsetHeight + 'px'; ind.style.transform = `translate(${l.offsetLeft}px, ${l.offsetTop}px)`;
+  });
+}
+const _zeige = zeige; zeige = (z) => { _zeige(z); requestAnimationFrame(setzeIndikatoren); };
+window.addEventListener('resize', () => requestAnimationFrame(setzeIndikatoren));
+initOberflaeche();
+requestAnimationFrame(setzeIndikatoren);
+window.App = { G, BOX, Gang, zeige, werteAus, MESS: () => MESS, VERSION, setzeTheme };

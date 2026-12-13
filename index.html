@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Gangbild – Ganganalyse & Box-Überwachung</title>
+<style>
+/* ============================================================
+   Gestaltung nach „Designrichtlinie Frosted-Glass-Sidebar“ (12.12.2026)
+   Glas nur für Seitenleiste und Overlays; Daten auf deckenden Flächen
+   (Ebenen-, Kontrast- und Radiusregeln nach Ariakit-Stil).
+   ============================================================ */
+:root {
+  /* Farben: Paletten „Midnight Emerald“ (#071D16 #0E3B2E #174D38 #2E7D5B #5EBE97 #D6F7E8)
+     und „Cyber Lime“ (#0B1405 #1F3D0D #4A7C0E #8FD728 #C7F45B #EAFED6) */
+  color-scheme: light;
+  --schrift: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --text: #071D16;
+  --seite: #D6F7E8;
+  --buehne: #EAFED6;            /* Grundton Bühne (Cyber Lime 6) */
+  --buehne-tief: #D6F7E8;       /* Verlauf nach unten (Emerald 6) */
+  --licht1: #C7F45B; --licht2: #5EBE97; --licht-staerke: 0.55;
+  --glas: rgb(234 254 214 / 0.6);          /* #EAFED6, 60 % */
+  --glas-deckend: #EAFED6;
+  --glaskante: rgb(255 255 255 / 0.3);
+  --aktiv: rgb(46 125 91 / 0.18);           /* #2E7D5B, 18 % */
+  --akzent: #4A7C0E;
+  --schatten: 0 10px 40px rgb(0 0 0 / 0.2);
+  --r-glas: 18px; --r-eintrag: 10px; --r-karte: 16px; --p-karte: 16px; --r-feld: 8px;
+  --leiste-offen: 230px; --leiste-zu: 68px; --panel: 270px; --rand: 16px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1); --t-zustand: 0.45s; --t-text: 0.25s;
+  /* Flächen (Licht von vorn: höhere Ebene = heller) */
+  --flaeche: oklch(from var(--seite) calc(l + 0.035) c h);
+  --flaeche-hoch: oklch(from var(--seite) calc(l + 0.05) calc(c * 0.5) h);
+  --flaeche-tief: oklch(from var(--seite) calc(l - 0.03) c h);
+  --linie: color-mix(in oklch, var(--text) 12%, transparent);
+  --linie-stark: color-mix(in oklch, var(--text) 58%, transparent);
+  --gedimmt: 0.74;
+  --primaer: #174D38;
+  --primaer-text: #EAFED6;
+  --fokus: #2E7D5B;
+  /* Diagrammfarben (geprüft: Farbsehschwäche, Helligkeit, Kontrast) */
+  --serie1: #257de0; --serie2: #f47230; --serie3: #00a37f; --neutral: #6b8a7d;
+  /* Status – nie Farbe allein, immer mit Symbol + Wort */
+  --overlay-grund: rgb(7 29 22 / 0.82); --overlay-text: #EAFED6; --markierung: #8FD728; --zone: #C7F45B; --ring-hell: #FFFFFF; --ring-dunkel: #0B1405;
+  --dauer: 220ms; --press: 0.96;
+  --gut: #0aac23; --warn: #fbb315; --ernst: #f18a59; --krit: #dc3c3d;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --text: #D6F7E8;
+  --seite: #071D16;
+  --buehne: #071D16;
+  --buehne-tief: #0B1405;
+  --licht1: #2E7D5B; --licht2: #8FD728; --licht-staerke: 0.32;
+  --glas: rgb(14 59 46 / 0.6);             /* #0E3B2E, 60 % */
+  --glas-deckend: #0E3B2E;
+  --glaskante: rgb(214 247 232 / 0.18);
+  --aktiv: rgb(94 190 151 / 0.2);           /* #5EBE97, 20 % */
+  --akzent: #8FD728;
+  --flaeche: #0E3B2E;
+  --flaeche-hoch: #174D38;
+  --flaeche-tief: #0A2B21;
+  --primaer: #8FD728;
+  --primaer-text: #0B1405;
+  --fokus: #C7F45B;
+  --serie1: #338ced; --serie2: #e76624; --serie3: #3fa57d; --neutral: #7f9d90;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { font: 14px/1.45 var(--schrift); color: var(--text); background: var(--seite); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; line-height: 1.25; }
+h1 { font-size: 20px; font-weight: 600; }
+h2 { font-size: 16px; font-weight: 600; }
+h3 { font-size: 14px; font-weight: 600; }
+p { margin: 0; }
+.gedimmt { opacity: var(--gedimmt); }
+.klein { font-size: 13px; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
+a { color: var(--fokus); }
+:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+.versteckt { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Bühne: ruhiger Verlauf von oben nach unten + zwei weiche Lichtquellen am Rand ---------- */
+.buehne { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: linear-gradient(180deg, var(--buehne) 0%, var(--buehne-tief) 100%); }
+.licht { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: var(--licht-staerke);
+  background: radial-gradient(closest-side, var(--farbe) 0%, transparent 100%); animation: atmen 14s ease-in-out infinite alternate; will-change: transform; }
+.licht.l1 { --farbe: var(--licht1); left: -32vmax; top: -24vmax; }
+.licht.l2 { --farbe: var(--licht2); right: -34vmax; bottom: -30vmax; animation-delay: -7s; }
+@keyframes atmen { from { transform: translate(0, 0) scale(1); } to { transform: translate(3vmax, 2vmax) scale(1.06); } }
+
+/* ---------- Glas ---------- */
+.glas { background: var(--glas); -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2);
+  border: 1px solid var(--glaskante); border-radius: var(--r-glas); box-shadow: var(--schatten); }
+:root[data-transparenz="reduziert"] .glas { background: var(--glas-deckend); -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce) { .glas { background: var(--glas-deckend); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* ---------- Seitenleiste ---------- */
+.leiste { position: fixed; z-index: 20; left: var(--rand); top: var(--rand); bottom: var(--rand); width: var(--leiste-offen);
+  padding: 12px; display: flex; flex-direction: column; gap: 4px; overflow: hidden auto;
+  transition: width var(--t-zustand) var(--ease); }
+.leiste[data-offen="false"] { width: var(--leiste-zu); }
+.leiste ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.eintrag { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px;
+  padding: 10px; border-radius: var(--r-eintrag); cursor: pointer; font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap;
+  transition: background-color var(--dauer) var(--ease), transform var(--dauer) var(--ease); }
+.eintrag:hover { background: var(--aktiv); }
+.eintrag:active { transform: scale(var(--press)); }
+.eintrag[aria-current="page"] { background: var(--aktiv); font-weight: 600; box-shadow: inset 3px 0 0 var(--akzent); }
+.eintrag:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+.eintrag svg { flex: 0 0 22px; width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.eintrag .label { transition: opacity var(--t-text) ease-out; }
+.leiste[data-offen="false"] .label, .leiste[data-offen="false"] .zaehler { opacity: 0; pointer-events: none; }
+.zaehler { margin-left: auto; font-size: 12px; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--aktiv); text-align: center; transition: opacity var(--t-text); }
+.leiste-kopf .eintrag { font-weight: 600; font-size: 16px; }
+.leiste hr { border: 0; border-top: 1px solid var(--glaskante); margin: 6px 4px; }
+.gruppe > summary { list-style: none; }
+.gruppe > summary::-webkit-details-marker { display: none; }
+.gruppe .pfeil { margin-left: auto; width: 16px; height: 16px; flex: 0 0 16px; transition: transform 200ms var(--ease), opacity var(--t-text); }
+.gruppe[open] .pfeil { transform: rotate(90deg); }
+.leiste[data-offen="false"] .pfeil { opacity: 0; }
+.gruppe ul { padding-left: 34px; }
+.gruppe .unter { font-size: 13px; min-height: 40px; padding: 8px 10px; font-weight: 400; }
+.gruppe .unter .label { overflow: hidden; text-overflow: ellipsis; }
+.unter .punkt { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: var(--neutral); }
+.leiste[data-offen="false"] .gruppe ul { display: none; }
+.leiste-fuss { margin-top: auto; display: flex; flex-direction: column; gap: 2px; }
+.schalter-zeichen { margin-left: auto; width: 34px; height: 20px; border-radius: 999px; background: var(--linie-stark); position: relative; flex: 0 0 34px; transition: background 200ms; }
+.schalter-zeichen::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--glas-deckend); transition: transform 200ms var(--ease); }
+[aria-checked="true"] .schalter-zeichen { background: var(--primaer); }
+[aria-checked="true"] .schalter-zeichen::after { transform: translateX(14px); }
+.leiste[data-offen="false"] .schalter-zeichen { opacity: 0; }
+
+/* ---------- Nachrichtenpanel (Ablaufprotokoll) ---------- */
+.panel { position: fixed; z-index: 19; top: var(--rand); bottom: var(--rand); width: var(--panel); left: calc(var(--rand) + var(--leiste-offen) + 12px);
+  padding: 16px; display: flex; flex-direction: column; gap: 10px; transform: translateX(-24px); opacity: 0; visibility: hidden;
+  transition: transform var(--t-zustand) var(--ease), opacity var(--t-zustand) var(--ease), visibility 0s linear var(--t-zustand), left var(--t-zustand) var(--ease); }
+.leiste[data-offen="false"] ~ .panel { left: calc(var(--rand) + var(--leiste-zu) + 12px); }
+.panel[data-offen="true"] { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
+.panel-kopf { display: flex; align-items: center; justify-content: space-between; }
+.protokoll { list-style: none; margin: 0; padding: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45; }
+.protokoll li { padding: 8px 10px; border-radius: var(--r-eintrag); background: var(--aktiv); }
+.protokoll time { display: block; font-size: 12px; opacity: var(--gedimmt); }
+.protokoll .fehler { box-shadow: inset 3px 0 0 var(--krit); }
+
+/* ---------- Inhalt ---------- */
+.inhalt { position: relative; z-index: 1; margin-left: calc(var(--leiste-offen) + 2 * var(--rand)); margin-right: var(--rand); margin-block: var(--rand);
+  min-height: calc(100% - 2 * var(--rand)); background: var(--seite); border-radius: var(--r-glas); padding: 24px; border: 1px solid var(--linie); box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+  transition: margin-left var(--t-zustand) var(--ease); }
+body[data-leiste="zu"] .inhalt { margin-left: calc(var(--leiste-zu) + 2 * var(--rand)); }
+.inhalt-innen { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.seite-kopf { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
+section[hidden] { display: none !important; }
+.ansicht { display: flex; flex-direction: column; gap: 16px; animation: einblenden var(--dauer) var(--ease); }
+@keyframes einblenden { from { opacity: 0; transform: translateY(4px) scale(0.96); } to { opacity: 1; transform: none; } }
+
+.karte { background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r-karte); padding: var(--p-karte); display: flex; flex-direction: column; gap: 12px; }
+.karte-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.schritt-nr { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--aktiv); font-size: 12px; font-weight: 600; margin-right: 8px; }
+.raster { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.zeile { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.feld { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; }
+.feld small { font-weight: 400; opacity: var(--gedimmt); }
+input[type="text"], input[type="number"], input[type="email"], input[type="url"], select {
+  font: inherit; color: var(--text); background: var(--flaeche-tief); border: 1px solid var(--linie-stark); border-radius: var(--r-feld);
+  padding: 9px 10px; min-height: 40px; width: 100%; }
+input[type="range"] { width: 100%; accent-color: var(--primaer); min-height: 32px; }
+input[type="color"] { width: 44px; height: 40px; border: 1px solid var(--linie-stark); border-radius: var(--r-feld); background: var(--flaeche-tief); padding: 3px; }
+.knopf { font: inherit; font-weight: 500; color: var(--text); background: var(--flaeche-hoch); border: 1px solid var(--linie-stark); border-radius: var(--r-feld);
+  padding: 9px 14px; min-height: 40px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; position: relative; overflow: hidden;
+  transition: background-color var(--dauer) var(--ease), transform var(--dauer) var(--ease), box-shadow var(--dauer) var(--ease); }
+.knopf:hover { background: oklch(from var(--flaeche-hoch) calc(l - 0.03) c h); }                       /* R37: hell → dunkler */
+:root[data-theme="dark"] .knopf:hover { background: oklch(from var(--flaeche-hoch) calc(l + 0.04) c h); } /* R37: dunkel → heller */
+.knopf:active { transform: scale(var(--press)); transition-duration: 80ms; }                             /* R12 */
+/* R6–R8: Haupt-Button mit Licht-Ebenen statt flachem Schatten */
+.knopf.primaer { color: var(--primaer-text); border-color: transparent;
+  background: linear-gradient(oklch(from var(--primaer) calc(l + 0.06) c h), var(--primaer));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -2px 0 rgb(0 0 0 / 0.2), 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -6px oklch(from var(--primaer) l c h / 0.6); }
+.knopf.primaer:hover { background: linear-gradient(oklch(from var(--primaer) calc(l + 0.03) c h), oklch(from var(--primaer) calc(l - 0.03) c h)); }
+:root[data-theme="dark"] .knopf.primaer:hover { background: linear-gradient(oklch(from var(--primaer) calc(l + 0.09) c h), oklch(from var(--primaer) calc(l + 0.03) c h)); }
+.knopf.primaer:active { transform: translateY(1px) scale(var(--press)); box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.27); }
+.knopf[disabled], .knopf[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; box-shadow: none; transform: none; }   /* R42 */
+.knopf.leise { background: transparent; border-color: transparent; }
+.knopf.leise:hover { background: var(--aktiv); }
+/* R21: Destruktives durch Halten – Fortschritt im Knopf selbst */
+.knopf.halten::after { content: ""; position: absolute; inset: 0; background: var(--krit); opacity: 0.22; transform: scaleX(0); transform-origin: left; }
+.knopf.halten[data-haelt="true"]::after { transform: scaleX(1); transition: transform 1s linear; }
+.knopf.halten[data-haelt="true"] { color: var(--text); }
+.knopf svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.skelett { position: relative; overflow: hidden; background: var(--flaeche-tief); border-radius: 10px; min-height: 120px; }
+.skelett::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--text) 8%, transparent), transparent); animation: schimmer 1.2s ease-in-out infinite; }
+@keyframes schimmer { to { transform: translateX(100%); } }
+progress { width: 100%; height: 8px; accent-color: var(--primaer); }
+input[type="checkbox"] { accent-color: var(--primaer); width: 18px; height: 18px; }
+
+/* Segmented Control */
+/* Track 10px, Rand 1px, Innenabstand 3px → Segment 10 − 1 − 3 = 6px (R2) */
+.segmente { --r-track: 10px; --p-track: 3px; position: relative; align-self: flex-start; display: inline-flex; padding: var(--p-track); border-radius: var(--r-track);
+  background: var(--flaeche-tief); border: 1px solid var(--linie); gap: 2px; flex-wrap: wrap; }
+.segmente label { position: relative; z-index: 1; padding: 7px 12px; border-radius: calc(var(--r-track) - 1px - var(--p-track)); cursor: pointer; font-weight: 500; font-size: 13px; min-height: 34px; display: inline-flex; align-items: center; transition: transform var(--dauer) var(--ease); }
+.segmente label:active { transform: scale(var(--press)); }
+.segmente input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.segmente .indikator { position: absolute; z-index: 0; left: 0; top: 0; border-radius: calc(var(--r-track) - 1px - var(--p-track)); background: var(--flaeche-hoch);
+  border: 1px solid var(--linie); transition: transform var(--dauer) var(--ease), width var(--dauer) var(--ease), height var(--dauer) var(--ease); pointer-events: none; }
+:root[data-theme="dark"] .segmente .indikator { background: oklch(from var(--flaeche-hoch) calc(l + 0.03) c h); }
+.segmente:not(:has(.indikator)) label:has(input:checked) { background: var(--flaeche-hoch); }
+.segmente label:has(input:focus-visible) { outline: 2px solid var(--fokus); outline-offset: 1px; }
+
+/* Vorschau / Live-Bild */
+.bildflaeche { position: relative; background: var(--flaeche-tief); border-radius: 10px; overflow: hidden; display: grid; place-items: center; min-height: 160px; }
+.bildflaeche canvas, .bildflaeche video { display: block; max-width: 100%; max-height: 62vh; height: auto; }
+.bildflaeche .ueber { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; touch-action: none; }
+.bildflaeche .leer { padding: 32px; text-align: center; opacity: var(--gedimmt); }
+.farbprobe { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--linie-stark); flex: 0 0 28px; }
+
+/* Kennwert-Kacheln */
+.kacheln { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.kachel { background: var(--flaeche-hoch); border: 1px solid var(--linie); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+.kachel .wert { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kachel .name { font-size: 12px; font-weight: 500; opacity: var(--gedimmt); }
+
+/* Befunde mit Status (Symbol + Wort + Farbe) */
+.staffel > * { animation: einblenden var(--dauer) var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.befunde { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.befund { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 10px; background: var(--flaeche-hoch); border: 1px solid var(--linie); }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; padding: 2px 8px 2px 6px; border-radius: 999px; border: 1px solid var(--linie); }
+.status i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.status.gut i { background: var(--gut); }
+.status.warn i { background: var(--warn); border-radius: 2px; transform: rotate(45deg); width: 9px; height: 9px; }
+.status.ernst i { background: var(--ernst); clip-path: polygon(50% 0, 100% 100%, 0 100%); border-radius: 0; width: 11px; }
+.status.krit i { background: var(--krit); border-radius: 2px; }
+.status.info i { background: var(--neutral); }
+.befund .regel { font-size: 12px; opacity: var(--gedimmt); }
+
+/* Diagramme */
+.diagramm { position: relative; }
+.diagramm canvas { width: 100%; display: block; }
+.legende { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; }
+.legende span { display: inline-flex; align-items: center; gap: 6px; }
+.legende i { width: 10px; height: 10px; display: inline-block; }
+.tooltip { position: absolute; pointer-events: none; background: var(--flaeche-hoch); border: 1px solid var(--linie); border-radius: 8px; padding: 6px 8px; font-size: 12px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.15); white-space: nowrap; opacity: 0; transition: opacity 120ms; z-index: 5; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--linie); }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 600; font-size: 12px; }
+details.aufklapp > summary { cursor: pointer; font-weight: 500; padding: 6px 0; list-style: none; display: flex; align-items: center; gap: 8px; }
+details.aufklapp > summary::-webkit-details-marker { display: none; }
+details.aufklapp > summary::before { content: ""; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 200ms var(--ease); }
+details.aufklapp[open] > summary::before { transform: rotate(45deg); }
+:root { interpolate-size: allow-keywords; }
+details::details-content { block-size: 0; overflow: hidden; opacity: 0; transition: block-size var(--dauer) var(--ease), opacity var(--dauer) var(--ease), content-visibility var(--dauer) allow-discrete; }
+details[open]::details-content { block-size: auto; opacity: 1; }
+.tabelle-huelle { overflow-x: auto; }
+
+/* Regelwerk */
+.regel-karte { gap: 8px; }
+.regel-kopf { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.marke { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--aktiv); }
+.regel-id { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: var(--flaeche-tief); }
+
+/* Box live */
+.zustand-chip { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 999px; background: var(--flaeche-hoch); border: 1px solid var(--linie); font-size: 16px; font-weight: 600; }
+.zustand-chip i { width: 12px; height: 12px; border-radius: 50%; background: var(--neutral); }
+.z-stehen i { background: var(--serie1); } .z-liegen i { background: var(--serie2); border-radius: 3px; } .z-fressen i { background: var(--serie3); clip-path: polygon(50% 0, 100% 100%, 0 100%); border-radius: 0; }
+.alarmband { position: sticky; top: 0; z-index: 10; display: none; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--flaeche-hoch); border: 2px solid var(--krit); box-shadow: var(--schatten); }
+.alarmband[data-aktiv="true"] { display: flex; animation: einblenden 220ms ease-out; }
+.alarmband .text { flex: 1; }
+.galerie { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.galerie figure { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.galerie img, .galerie video { width: 100%; border-radius: 8px; background: var(--flaeche-tief); aspect-ratio: 16/9; object-fit: cover; }
+.fuss { text-align: center; font-size: 12px; opacity: var(--gedimmt); padding: 8px 0 0; }
+
+/* ---------- schmale Fenster ---------- */
+@media (max-width: 600px) {
+  :root { --leiste-offen: 200px; --rand: 10px; }
+  .inhalt { margin-left: calc(var(--leiste-zu) + 2 * var(--rand)) !important; padding: 14px; }
+  .leiste[data-offen="true"] { box-shadow: var(--schatten), 0 0 0 100vmax rgb(0 0 0 / 0.18); }
+  .panel { width: calc(100vw - var(--leiste-zu) - 3 * var(--rand)); left: calc(var(--rand) + var(--leiste-zu) + 8px) !important; z-index: 21; }
+  .raster { grid-template-columns: 1fr; }
+}
+@media (prefers-contrast: more) {
+  :root { --linie: color-mix(in oklch, var(--text) 50%, transparent); --gedimmt: 1; --glaskante: rgb(128 128 128 / 0.9); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; }
+}
+
+/* R5: G2-stetige Ecken, wo der Browser es kann (sonst normaler border-radius) */
+@supports (corner-shape: squircle) {
+  .glas, .inhalt, .karte, .kachel, .befund, .knopf, .bildflaeche, .segmente, .segmente .indikator, .segmente label { corner-shape: squircle; }
+}
+
+</style>
+</head>
+<body data-leiste="offen">
+<div class="buehne" aria-hidden="true"><span class="licht l1"></span><span class="licht l2"></span></div>
+
+<aside class="leiste glas" id="leiste" data-offen="true" aria-label="Seitenleiste">
+  <div class="leiste-kopf">
+    <button class="eintrag" id="menueKnopf" aria-expanded="true" aria-controls="leiste" title="Seitenleiste ein-/ausklappen">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="label">Gangbild</span>
+    </button>
+  </div>
+  <hr>
+  <nav aria-label="Hauptnavigation">
+    <ul>
+      <li><button class="eintrag" data-ziel="gang" aria-current="page" title="Ganganalyse"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span class="label">Ganganalyse</span></button></li>
+      <li><button class="eintrag" data-ziel="ergebnis" title="Ergebnisse"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="label">Ergebnisse</span><span class="zaehler" id="zaehlerMess">0</span></button></li>
+      <li><button class="eintrag" data-ziel="box" title="Box live"><svg viewBox="0 0 24 24"><path d="M3 10 12 4l9 6v10H3z"/><circle cx="12" cy="14" r="3"/></svg><span class="label">Box live</span><span class="zaehler" id="zaehlerLive" hidden>●</span></button></li>
+      <li><button class="eintrag" data-ziel="verlauf" title="Zeitstrahl"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="label">Zeitstrahl</span></button></li>
+      <li><button class="eintrag" data-ziel="regeln" title="Regelwerk"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg><span class="label">Regelwerk</span></button></li>
+      <li><button class="eintrag" data-ziel="anleitung" title="Anleitung"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"/></svg><span class="label">Anleitung</span></button></li>
+      <li><button class="eintrag" id="protokollKnopf" aria-expanded="false" aria-controls="protokollPanel" title="Ablaufprotokoll"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="label">Protokoll</span><span class="zaehler" id="zaehlerFehler" hidden>0</span></button></li>
+    </ul>
+    <details class="gruppe" id="messGruppe" open>
+      <summary class="eintrag" title="Messungen"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg><span class="label">Messungen</span><svg class="pfeil" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></summary>
+      <ul id="messListe"></ul>
+    </details>
+  </nav>
+  <div class="leiste-fuss">
+    <hr>
+    <button class="eintrag" id="nachtSchalter" role="switch" aria-checked="false" title="Nachtmodus"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span class="label">Nachtmodus</span><span class="schalter-zeichen"></span></button>
+    <button class="eintrag" id="transparenzSchalter" role="switch" aria-checked="false" title="Transparenz reduzieren (Glas deckend)"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 12h16"/></svg><span class="label">Deckend</span><span class="schalter-zeichen"></span></button>
+  </div>
+</aside>
+
+<aside class="panel glas" id="protokollPanel" data-offen="false" aria-label="Ablaufprotokoll">
+  <div class="panel-kopf"><h2>Ablaufprotokoll</h2><button class="knopf leise" id="protokollZu" aria-label="Protokoll schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <ul class="protokoll" id="protokollListe" aria-live="polite"></ul>
+</aside>
+
+<main class="inhalt" id="inhalt">
+  <div class="inhalt-innen">
+    <div class="alarmband" id="alarmband" role="alert" data-aktiv="false">
+      <span class="status krit"><i></i>Alarm</span><div class="text"><strong id="alarmTitel"></strong> <span id="alarmText"></span></div>
+      <button class="knopf" id="alarmQuittieren">Gesehen</button>
+    </div>
+
+    <!-- ===================== GANGANALYSE ===================== -->
+    <section id="ansicht-gang" class="ansicht" aria-labelledby="t-gang">
+      <div class="seite-kopf"><h1 id="t-gang">Ganganalyse</h1><p class="gedimmt">Video vom Vortraben laden, Klebepunkte antippen, Abschnitt auswerten.</p></div>
+      <div class="karte">
+        <div class="karte-kopf"><h2><span class="schritt-nr">1</span>Video wählen</h2></div>
+        <div class="zeile">
+          <label class="knopf primaer" for="videoDatei"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Video öffnen</label>
+          <input class="versteckt" type="file" id="videoDatei" accept="video/*">
+          <span id="videoInfo" class="gedimmt klein">Noch kein Video geladen.</span>
+        </div>
+        <div class="raster">
+          <label class="feld">Pferd<input type="text" id="pferdName" placeholder="z. B. Jonny" autocomplete="off"></label>
+          <label class="feld">Bildrate (fps)<input type="number" id="fpsFeld" min="15" max="240" step="1" value="60"><small id="fpsHinweis">wird beim Laden erkannt</small></label>
+          <label class="feld">Markerdurchmesser (mm)<input type="number" id="markerMm" min="10" max="200" step="1" value="50"><small>genau messen – daraus wird der Maßstab berechnet</small></label>
+        </div>
+      </div>
+      <div class="karte">
+        <div class="karte-kopf"><h2><span class="schritt-nr">2</span>Markerfarbe festlegen</h2><span class="klein gedimmt" id="erkennungInfo"></span></div>
+        <p class="klein gedimmt">Tippe im Bild auf einen Klebepunkt. Erkannte Punkte werden markiert.</p>
+        <div class="bildflaeche" id="vorschauFlaeche"><div class="leer" id="vorschauLeer">Hier erscheint das Video.</div><canvas id="vorschau" hidden></canvas></div>
+        <label class="feld">Position <span class="mono" id="zeitAnzeige">0,00 s</span><input type="range" id="zeitRegler" min="0" max="0" step="0.01" value="0" disabled></label>
+        <div class="zeile">
+          <span class="farbprobe" id="farbprobe" aria-hidden="true"></span>
+          <label class="feld" style="flex-direction:row;align-items:center;gap:8px">Farbe <input type="color" id="farbWahl" value="#ff2bb4"></label>
+          <label class="feld" style="flex:1;min-width:180px">Farbtoleranz <span class="mono" id="tolAnzeige">18°</span><input type="range" id="toleranz" min="6" max="45" step="1" value="18"></label>
+        </div>
+      </div>
+      <div class="karte">
+        <div class="karte-kopf"><h2><span class="schritt-nr">3</span>Abschnitt auswerten</h2></div>
+        <div class="raster">
+          <div class="feld">Start (s)<div class="zeile" style="flex-wrap:nowrap"><input type="number" id="startZeit" step="0.01" min="0" value="0"><button class="knopf" id="startSetzen" title="Aktuelle Position übernehmen">Hier</button></div></div>
+          <div class="feld">Ende (s)<div class="zeile" style="flex-wrap:nowrap"><input type="number" id="endZeit" step="0.01" min="0" value="0"><button class="knopf" id="endeSetzen" title="Aktuelle Position übernehmen">Hier</button></div></div>
+        </div>
+        <div class="feld">Blickrichtung
+          <div class="segmente" role="radiogroup" aria-label="Blickrichtung">
+            <label><input type="radio" name="richtung" value="auto" checked>Automatisch</label>
+            <label><input type="radio" name="richtung" value="vorn">Von vorn (Vorhand)</label>
+            <label><input type="radio" name="richtung" value="hinten">Von hinten (Hinterhand)</label>
+          </div>
+        </div>
+        <div class="zeile"><button class="knopf primaer" id="auswerten" disabled>Abschnitt auswerten</button><button class="knopf" id="abbrechen" hidden>Abbrechen</button><span class="klein gedimmt" id="laufStatus"></span></div>
+        <progress id="fortschritt" max="1" value="0" hidden></progress>
+      </div>
+    </section>
+
+    <!-- ===================== ERGEBNISSE ===================== -->
+    <section id="ansicht-ergebnis" class="ansicht" aria-labelledby="t-erg" hidden>
+      <div class="seite-kopf"><h1 id="t-erg">Ergebnisse</h1><p class="gedimmt">Kennwerte je Messung und Gesamtbewertung je Pferd.</p></div>
+      <div id="ergebnisLeer" class="karte"><p class="gedimmt">Noch keine Messung. Werte zuerst einen Abschnitt in der Ganganalyse aus.</p></div>
+      <div id="gesamtKarte" class="karte" hidden></div>
+      <div id="messKarte" class="karte" hidden></div>
+      <div class="zeile"><button class="knopf" id="exportAlle">Alle Messungen exportieren (JSON)</button><label class="knopf" for="importMess">Messungen importieren</label><input class="versteckt" type="file" id="importMess" accept="application/json"></div>
+    </section>
+
+    <!-- ===================== BOX LIVE ===================== -->
+    <section id="ansicht-box" class="ansicht" aria-labelledby="t-box" hidden>
+      <div class="seite-kopf"><h1 id="t-box">Box live</h1><p class="gedimmt">Liegen, Stehen und Fressen mit einer Kamera erkennen – ohne Halfter, mit KI-Modell im Browser.</p></div>
+      <div class="karte">
+        <div class="karte-kopf"><h2>Kamera</h2><span class="klein gedimmt" id="modellStatus">Modell nicht geladen</span></div>
+        <div class="raster">
+          <label class="feld">Kamera<select id="kameraWahl"><option value="">Standardkamera</option></select></label>
+          <div class="feld">Modell
+            <div class="segmente" role="radiogroup" aria-label="Modell">
+              <label><input type="radio" name="modell" value="lite_mobilenet_v2">Schnell</label>
+              <label><input type="radio" name="modell" value="mobilenet_v2" checked>Genau</label>
+            </div>
+          </div>
+          <label class="feld">Auswertungen pro Sekunde<input type="number" id="takt" min="0.5" max="10" step="0.5" value="2"></label>
+        </div>
+        <div class="zeile"><button class="knopf primaer" id="boxStart">Überwachung starten</button><button class="knopf" id="boxStopp" disabled>Stoppen</button><span class="klein gedimmt" id="boxInfo"></span></div>
+      </div>
+      <div class="karte">
+        <div class="karte-kopf"><div class="zustand-chip" id="zustandChip"><i></i><span id="zustandText">Aus</span></div><span class="klein gedimmt mono" id="liveWerte"></span></div>
+        <div class="bildflaeche" id="liveFlaeche"><div class="leer" id="liveLeer">Kamerabild erscheint nach dem Start.</div><video id="liveVideo" muted playsinline hidden></video><canvas class="ueber" id="liveUeber"></canvas></div>
+        <div class="zeile">
+          <button class="knopf" id="kalibStart" disabled>Stehhöhe kalibrieren (30 s)</button>
+          <button class="knopf" id="zoneZeichnen" disabled aria-pressed="false">Futterzone einzeichnen</button>
+          <button class="knopf leise halten" id="zoneLoeschen" disabled title="Zum Löschen 1 s halten">Zone löschen (halten)</button>
+          <span class="klein gedimmt" id="kalibInfo"></span>
+        </div>
+      </div>
+      <div class="karte">
+        <div class="karte-kopf"><h2>Benachrichtigung</h2></div>
+        <div class="raster">
+          <label class="zeile"><input type="checkbox" id="optTon" checked> Ton am Laptop</label>
+          <label class="zeile"><input type="checkbox" id="optMitteilung"> Browser-Mitteilung</label>
+          <label class="zeile"><input type="checkbox" id="optHandy"> Handy (ntfy)</label>
+        </div>
+        <details class="aufklapp" id="ntfyDetails"><summary>Handy-Mitteilung einrichten (ntfy)</summary>
+          <div class="raster" style="margin-top:8px">
+            <label class="feld">Server<input type="url" id="ntfyServer" value="https://ntfy.sh"></label>
+            <label class="feld">Thema (wie ein Passwort behandeln)<input type="text" id="ntfyThema" autocomplete="off"></label>
+            <label class="feld">E-Mail (optional)<input type="email" id="ntfyMail" placeholder="name@beispiel.de"></label>
+          </div>
+          <div class="zeile" style="margin-top:8px"><label class="zeile"><input type="checkbox" id="ntfyBild" checked> Standbild mitsenden</label><button class="knopf" id="ntfyTest">Testnachricht senden</button></div>
+          <p class="klein gedimmt" style="margin-top:6px">ntfy-App auf dem iPhone installieren, dasselbe Thema abonnieren. Nachrichten laufen über den ntfy-Server; wer das Thema kennt, kann mitlesen.</p>
+        </details>
+      </div>
+      <div class="karte">
+        <div class="karte-kopf"><h2>Aufzeichnung</h2></div>
+        <div class="raster">
+          <label class="zeile"><input type="checkbox" id="optClips" checked> Videoclip bei Ereignissen</label>
+          <label class="feld">Cliplänge (s)<input type="number" id="clipDauer" min="5" max="120" value="20"></label>
+          <label class="zeile"><input type="checkbox" id="optBilder" checked> Standbild regelmäßig</label>
+          <label class="feld">Standbild alle (min)<input type="number" id="bildAbstand" min="1" max="60" value="5"></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== ZEITSTRAHL ===================== -->
+    <section id="ansicht-verlauf" class="ansicht" aria-labelledby="t-verlauf" hidden>
+      <div class="seite-kopf"><h1 id="t-verlauf">Zeitstrahl</h1><p class="gedimmt">Tagesverlauf, Statistik, Clips und Standbilder der Box-Überwachung.</p></div>
+      <div class="karte">
+        <div class="karte-kopf"><h2>Tag</h2><label class="feld" style="flex-direction:row;align-items:center;gap:8px">Datum<select id="tagWahl"></select></label></div>
+        <div class="kacheln" id="tagKacheln"></div>
+        <div class="diagramm"><canvas id="zeitstrahl" height="120" role="img" aria-label="Zeitstrahl des Tages"></canvas><div class="tooltip" id="zsTip"></div></div>
+        <div class="legende" id="zsLegende"></div>
+        <details class="aufklapp"><summary>Ereignisse als Tabelle</summary><div class="tabelle-huelle"><table id="ereignisTabelle"></table></div></details>
+        <div class="zeile"><button class="knopf" id="tagExport">Tag exportieren (CSV)</button><button class="knopf leise halten" id="tagLoeschen" title="Zum Löschen 1 s halten">Tag löschen (halten)</button></div>
+      </div>
+      <div class="karte"><div class="karte-kopf"><h2>Videoclips</h2><span class="klein gedimmt" id="clipInfo"></span></div><div class="galerie" id="clipGalerie"></div></div>
+      <div class="karte"><div class="karte-kopf"><h2>Standbilder</h2><span class="klein gedimmt" id="bildInfo"></span></div><div class="galerie" id="bildGalerie"></div></div>
+    </section>
+
+    <!-- ===================== REGELWERK ===================== -->
+    <section id="ansicht-regeln" class="ansicht" aria-labelledby="t-regeln" hidden>
+      <div class="seite-kopf"><h1 id="t-regeln">Regelwerk</h1><p class="gedimmt">Das hinterlegte Wissen: jede Regel mit Bedingung, Begründung und Quelle. Werte sind anpassbar und werden im Browser gespeichert.</p></div>
+      <div class="zeile"><button class="knopf primaer" id="regelnSpeichern">Änderungen speichern</button><button class="knopf halten" id="regelnZurueck" title="Zum Zurücksetzen 1 s halten">Standard wiederherstellen (halten)</button><button class="knopf" id="regelnExport">Exportieren</button><label class="knopf" for="regelnImport">Importieren</label><input class="versteckt" type="file" id="regelnImport" accept="application/json"></div>
+      <div id="regelListe" class="ansicht" style="animation:none"></div>
+    </section>
+
+    <!-- ===================== ANLEITUNG ===================== -->
+    <section id="ansicht-anleitung" class="ansicht" aria-labelledby="t-anl" hidden>
+      <div class="seite-kopf"><h1 id="t-anl">Anleitung</h1></div>
+      <div class="karte"><h2>Ganganalyse: Aufnahme</h2>
+        <ul>
+          <li>Neonfarbene, matte Klebepunkte (z. B. pink, Ø 5 cm): <strong>Stirn</strong>, <strong>Kruppe</strong> (Kreuzbeinhöcker), beide <strong>Hüfthöcker</strong>, und an allen vier <strong>Fesseln</strong>. Bei grauen/weißen Pferden keine weißen oder gelben Punkte.</li>
+          <li>Kamera fest auf Stativ, Hochformat, 4K oder 1080p mit 60 fps, möglichst 2×/3×-Tele. Nicht mitschwenken.</li>
+          <li>Pferd an der Hand im Trab, 20 m gerade auf die Kamera zu und wieder weg, fester ebener Boden, 2–3 Durchgänge. Kopf nicht festhalten.</li>
+          <li>Video als Datei übertragen (nicht über die Fotomediathek), damit es nicht verkleinert wird.</li>
+        </ul>
+      </div>
+      <div class="karte"><h2>Ganganalyse: Auswertung</h2>
+        <ol>
+          <li>Video öffnen, auf einen Klebepunkt tippen – die Farbe wird übernommen. Toleranz so einstellen, dass alle Punkte und nichts anderes markiert sind.</li>
+          <li>Start und Ende auf <em>eine</em> gerade Trabstrecke setzen (nur hin oder nur zurück).</li>
+          <li>Auswerten. Von vorn wird der Kopf (Vorhand) gemessen, von hinten die Kruppe (Hinterhand).</li>
+        </ol>
+        <p class="klein">Vorzeichen: positiv = rechts, negativ = links. HDmin/PDmin: Absenken in der Stützphase; HDmax/PDmax: Anheben nach dem Abfußen.</p>
+      </div>
+      <div class="karte"><h2>Box live</h2>
+        <ul>
+          <li>USB-Kamera hoch in einer Boxenecke, ganze Box im Bild. Laptop am Netzteil, Fenster sichtbar lassen (im Hintergrund drosselt der Browser).</li>
+          <li>Beim ersten Start lädt die App das KI-Modell (COCO-SSD) aus dem Internet; danach liegt es meist im Browser-Cache.</li>
+          <li><strong>Stehhöhe kalibrieren</strong>, während das Pferd steht und sich in der Box bewegt – so lernt die App, wie hoch ein stehendes Pferd an jeder Stelle im Bild ist.</li>
+          <li><strong>Futterzone</strong> über Raufe/Krippe/Heuplatz ziehen.</li>
+          <li>Handy-Mitteilungen: ntfy-App installieren, Thema abonnieren, „Testnachricht senden“.</li>
+        </ul>
+      </div>
+      <div class="karte"><h2>Grenzen</h2>
+        <p>Die App zeigt Auffälligkeiten an, sie stellt keine Diagnose. Bauch- und Seitenlage werden noch nicht unterschieden; „Fressen“ heißt „am Futterplatz mit Bewegung“. Die Box-Grenzwerte sind App-Konventionen und sollten mit eigenen Beobachtungen nachjustiert werden.</p>
+      </div>
+    </section>
+
+    <p class="fuss" id="fuss">Gangbild · <span id="versionAnzeige"></span> · kein Ersatz für die tierärztliche Untersuchung</p>
+  </div>
+</main>
+<video id="quellVideo" muted playsinline preload="auto" hidden></video>
+
+<script>
+// ============================================================
+// REGELWERK – das dauerhaft hinterlegte Wissen der App.
+// Jede Regel: Bedingung, Parameter, Begründung, Quelle, Art.
+// "Literatur" = Wert aus Fachliteratur, "App-Konvention" = eigene,
+// begründete Festlegung dieser App (anpassbar, noch nicht validiert).
+// Vorzeichen-Konvention Gang: positiv = rechts, negativ = links
+// (wie bei Rhodin et al., Uppsala).
+// ============================================================
+const REGELWERK_STANDARD = {
+  version: 1,
+  stand: '2026-12-13',
+  regeln: [
+    // ---------- Ganganalyse: Datenqualität ----------
+    { id: 'Q1', gruppe: 'Gang · Datenqualität', titel: 'Mindestanzahl Bewegungszyklen',
+      art: 'App-Konvention', parameter: { min: 6 }, einheit: { min: 'Zyklen' },
+      wenn: 'weniger als {min} vollständige Bewegungszyklen (Doppelschritte) ausgewertet wurden',
+      dann: 'gilt das Ergebnis als nicht belastbar.',
+      begruendung: 'Asymmetriewerte schwanken von Schritt zu Schritt; erst der Mittelwert über mehrere Zyklen ist aussagekräftig.',
+      quelle: null },
+    { id: 'Q2', gruppe: 'Gang · Datenqualität', titel: 'Bildauflösung am Pferd',
+      art: 'App-Konvention', parameter: { kopf_mm_px: 6, becken_mm_px: 3 }, einheit: { kopf_mm_px: 'mm/Pixel', becken_mm_px: 'mm/Pixel' },
+      wenn: 'ein Pixel am Marker mehr als {kopf_mm_px} mm (Kopf) bzw. {becken_mm_px} mm (Becken) entspricht',
+      dann: 'reicht die Auflösung nicht sicher für den Grenzwert – näher heran, Tele-Objektiv oder 4K verwenden.',
+      begruendung: 'Die gesuchte Asymmetrie darf nicht kleiner als ein Pixel sein; die Schwerpunktberechnung erreicht zwar Bruchteile eines Pixels, aber nur bei scharfen Markern.',
+      quelle: null },
+    { id: 'Q3', gruppe: 'Gang · Datenqualität', titel: 'Takt passt zum Trab',
+      art: 'App-Konvention', parameter: { min_s: 0.55, max_s: 1.0 }, einheit: { min_s: 's', max_s: 's' },
+      wenn: 'ein Bewegungszyklus im Mittel kürzer als {min_s} s oder länger als {max_s} s dauert',
+      dann: 'ist es vermutlich kein gleichmäßiger Trab – Ergebnis nur eingeschränkt verwertbar.',
+      begruendung: 'Die Grenzwerte gelten für Trab; im Schritt oder Galopp sind die Muster andere.',
+      quelle: null },
+    { id: 'Q4', gruppe: 'Gang · Datenqualität', titel: 'Seitenzuordnung über Fesselmarker',
+      art: 'App-Konvention', parameter: { min_quote: 0.7 }, einheit: { min_quote: 'Anteil' },
+      wenn: 'weniger als {min_quote} der Tiefpunkte eindeutig einem Bein zugeordnet werden können (oder keine Fesselmarker erkannt werden)',
+      dann: 'wird nur die Stärke der Asymmetrie angegeben, nicht die Seite.',
+      begruendung: 'Die Seite ergibt sich daraus, welches Bein beim Tiefpunkt am Boden steht (das andere ist angehoben).',
+      quelle: null },
+    { id: 'Q5', gruppe: 'Gang · Datenqualität', titel: 'Gleichmäßigkeit',
+      art: 'App-Konvention', parameter: { faktor: 1.0 }, einheit: { faktor: '× SD' },
+      wenn: 'der Betrag des Mittelwerts nicht größer als {faktor} × Standardabweichung ist',
+      dann: 'gilt eine Überschreitung als uneinheitlich statt auffällig.',
+      begruendung: 'Eine echte Lahmheit zeigt sich in den meisten Zyklen in dieselbe Richtung.',
+      quelle: null },
+
+    // ---------- Ganganalyse: Vorhand ----------
+    { id: 'V1', gruppe: 'Gang · Vorhand', titel: 'Kopf: Absenken beim Auffußen (HDmin)',
+      art: 'Literatur', parameter: { grenzwert_mm: 6 }, einheit: { grenzwert_mm: 'mm' },
+      wenn: '|HDmin| im Trab auf gerader Linie mindestens {grenzwert_mm} mm beträgt',
+      dann: 'Hinweis auf Vorhandlahmheit in der Stützphase (Belastungsschmerz). Positiv = rechts, negativ = links.',
+      begruendung: 'Der Kopf sinkt während der Stützphase des schmerzenden Vorderbeins weniger tief ab („down on sound“).',
+      quelle: { text: 'McCracken et al., Grenzwert 6 mm (zitiert in Animals 2022, PMC9774792)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9774792/' } },
+    { id: 'V2', gruppe: 'Gang · Vorhand', titel: 'Kopf: Anheben nach dem Abfußen (HDmax)',
+      art: 'Literatur', parameter: { grenzwert_mm: 6 }, einheit: { grenzwert_mm: 'mm' },
+      wenn: '|HDmax| mindestens {grenzwert_mm} mm beträgt',
+      dann: 'Hinweis auf Vorhandlahmheit beim Abfußen. Positiv = rechts, negativ = links.',
+      begruendung: 'Nach der Stützphase des lahmen Beins hebt sich der Kopf weniger hoch.',
+      quelle: { text: 'Definition HDmin/HDmax: Rhodin et al., EVJ 2016 (PMC5032979)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5032979/' } },
+
+    // ---------- Ganganalyse: Hinterhand ----------
+    { id: 'H1', gruppe: 'Gang · Hinterhand', titel: 'Becken: Absenken in der Stützphase (PDmin)',
+      art: 'Literatur', parameter: { grenzwert_mm: 3 }, einheit: { grenzwert_mm: 'mm' },
+      wenn: '|PDmin| mindestens {grenzwert_mm} mm beträgt',
+      dann: 'Hinweis auf Hinterhandlahmheit in der Stützphase. Positiv = rechts, negativ = links.',
+      begruendung: 'Die Kruppe sinkt während der Stützphase des schmerzenden Hinterbeins weniger tief ab.',
+      quelle: { text: 'Richtwert 3 mm für PDmin/PDmax (RVC, Animals 2023)', url: 'https://rvc-repository.worktribe.com/OutputFile/1550475' } },
+    { id: 'H2', gruppe: 'Gang · Hinterhand', titel: 'Becken: Anheben nach dem Abfußen (PDmax)',
+      art: 'Literatur', parameter: { grenzwert_mm: 3 }, einheit: { grenzwert_mm: 'mm' },
+      wenn: '|PDmax| mindestens {grenzwert_mm} mm beträgt',
+      dann: 'Hinweis auf Hinterhandlahmheit beim Abfußen (Schubphase). Positiv = rechts, negativ = links.',
+      begruendung: 'Nach der Stützphase des lahmen Hinterbeins hebt sich die Kruppe weniger hoch.',
+      quelle: { text: 'Richtwert 3 mm für PDmin/PDmax (RVC, Animals 2023)', url: 'https://rvc-repository.worktribe.com/OutputFile/1550475' } },
+    { id: 'H3', gruppe: 'Gang · Hinterhand', titel: 'Hüfthöcker-Hub als Gegenprobe',
+      art: 'Literatur', parameter: {}, einheit: {},
+      wenn: 'beide Hüfthöcker markiert sind',
+      dann: 'wird geprüft, ob der Hüfthöcker der verdächtigen Seite sich stärker auf und ab bewegt („hip hike“). Stimmt die Seite überein, stützt das den Befund.',
+      begruendung: 'Auf der lahmen Seite bewegt sich die Hüfte insgesamt stärker auf und ab.',
+      quelle: { text: 'Univ. Minnesota, Large Animal Surgery – Lameness diagnosis', url: 'https://open.lib.umn.edu/largeanimalsurgery/chapter/lameness-diagnosis/' } },
+
+    // ---------- Ganganalyse: Kompensation ----------
+    { id: 'K1', gruppe: 'Gang · Kompensation', titel: 'Kopfnicken durch Hinterhandlahmheit',
+      art: 'Literatur', parameter: {}, einheit: {},
+      wenn: 'eine Hinterhandlahmheit und ein Kopfnicken auf derselben Körperseite gefunden werden',
+      dann: 'kann das Kopfnicken eine Ausgleichsbewegung sein (scheinbare Lahmheit des gleichseitigen Vorderbeins). Primär die Hinterhand abklären lassen. Ein Widerrist-Marker (Seitenansicht) könnte das künftig unterscheiden.',
+      begruendung: 'Bei Hinterhandlahmheit sinkt und hebt sich der Kopf weniger während bzw. nach der Stützphase des gleichseitigen Vorderbeins.',
+      quelle: { text: 'Kelmer et al., AJVR 2005; Rhodin et al., EVJ 2018 (PMC6175082)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6175082/' } },
+    { id: 'K2', gruppe: 'Gang · Kompensation', titel: 'Beckenasymmetrie durch Vorhandlahmheit',
+      art: 'Literatur', parameter: {}, einheit: {},
+      wenn: 'eine Vorhandlahmheit und eine Beckenasymmetrie der gegenüberliegenden Hinterhand gefunden werden',
+      dann: 'kann die Beckenasymmetrie eine Ausgleichsbewegung sein (scheinbare Lahmheit hinten diagonal). Primär die Vorhand abklären lassen.',
+      begruendung: 'Vorhandlahme Pferde zeigen häufig eine scheinbare Lahmheit der gegenüberliegenden Hinterhand.',
+      quelle: { text: 'Pfau et al. / RVC: kompensatorische Bewegungen (law of sides)', url: 'https://rvc-repository.worktribe.com/OutputFile/1391338' } },
+    { id: 'G1', gruppe: 'Gang · Messbedingungen', titel: 'Gerade Linie, fester Boden',
+      art: 'Literatur', parameter: {}, einheit: {},
+      wenn: 'immer',
+      dann: 'gelten die Grenzwerte nur für Trab an der Hand auf gerader Linie. Auf dem Zirkel überschreiten auch gesunde Pferde die Grenzwerte.',
+      begruendung: 'Kreisbewegung und Boden verändern die Symmetrie.',
+      quelle: { text: 'Animals 2023, Longieren (PMC10650068)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10650068' } },
+
+    // ---------- Box-Überwachung ----------
+    { id: 'B0', gruppe: 'Box · Erkennung', titel: 'Liegen erkennen',
+      art: 'App-Konvention', parameter: { hoehen_anteil: 0.62, haltezeit_s: 8 }, einheit: { hoehen_anteil: '× Stehhöhe', haltezeit_s: 's' },
+      wenn: 'die Höhe des erkannten Pferdes unter {hoehen_anteil} × der kalibrierten Stehhöhe an dieser Stelle liegt und das mindestens {haltezeit_s} s anhält',
+      dann: 'gilt der Zustand „Liegen“.',
+      begruendung: 'Ein liegendes Pferd ist im Bild deutlich niedriger. Die Stehhöhe wird je Bildposition kalibriert, weil das Pferd weiter hinten kleiner erscheint. Bauch- und Seitenlage werden noch nicht unterschieden.',
+      quelle: null },
+    { id: 'B0b', gruppe: 'Box · Erkennung', titel: 'Fressen erkennen',
+      art: 'App-Konvention', parameter: { ueberdeckung: 0.3, haltezeit_s: 8 }, einheit: { ueberdeckung: 'Anteil Futterzone', haltezeit_s: 's' },
+      wenn: 'das Pferd steht, mindestens {ueberdeckung} der Futterzone überdeckt und sich dort etwas bewegt, mindestens {haltezeit_s} s lang',
+      dann: 'gilt der Zustand „Fressen“ (genauer: am Futterplatz mit Bewegung).',
+      begruendung: 'Ohne Kopferkennung ist „am Futterplatz mit Bewegung“ die beste Annäherung an Fressen.',
+      quelle: null },
+    { id: 'B1', gruppe: 'Box · Alarm', titel: 'Langes Liegen am Stück',
+      art: 'App-Konvention', parameter: { max_min: 60 }, einheit: { max_min: 'min' },
+      wenn: 'das Pferd länger als {max_min} min ohne Unterbrechung liegt',
+      dann: 'Alarm: bitte nachsehen.',
+      begruendung: 'Erwachsene Pferde liegen im Mittel rund 67 min pro Tag insgesamt, verteilt auf mehrere Phasen; eine einzelne sehr lange Phase ist ungewöhnlich (Festliegen, Kolik).',
+      quelle: { text: 'Animals 2021, Liegezeiten 0–319 min/Tag, Mittel 67 min', url: 'https://www.mdpi.com/2076-2615/11/11/3189/htm' } },
+    { id: 'B2', gruppe: 'Box · Alarm', titel: 'Häufiges Hinlegen',
+      art: 'App-Konvention', parameter: { anzahl: 3, fenster_min: 30 }, einheit: { anzahl: '×', fenster_min: 'min' },
+      wenn: 'sich das Pferd mindestens {anzahl}-mal innerhalb von {fenster_min} min hinlegt',
+      dann: 'Alarm: Unruhe, mögliches Kolikzeichen.',
+      begruendung: 'Wiederholtes Hinlegen und Aufstehen gehört zu den typischen Kolikzeichen.',
+      quelle: null },
+    { id: 'B3', gruppe: 'Box · Alarm', titel: 'Unruhe im Liegen (Wälzen?)',
+      art: 'App-Konvention', parameter: { bewegung: 0.12, dauer_s: 15, anzahl: 2, fenster_min: 15 }, einheit: { bewegung: 'Bewegungsmaß', dauer_s: 's', anzahl: '×', fenster_min: 'min' },
+      wenn: 'im Liegen mindestens {anzahl}-mal innerhalb von {fenster_min} min für mindestens {dauer_s} s starke Bewegung (≥ {bewegung}) auftritt',
+      dann: 'Alarm: mögliches Wälzen.',
+      begruendung: 'Wälzen bei Kolik ist meist wiederholt und heftig; einzelnes Wälzen ist normal.',
+      quelle: null },
+    { id: 'B4', gruppe: 'Box · Alarm', titel: 'Lange kein Fressen',
+      art: 'App-Konvention', parameter: { max_h: 6 }, einheit: { max_h: 'h' },
+      wenn: 'seit über {max_h} h kein Fressen erkannt wurde (während die Überwachung lief)',
+      dann: 'Hinweis: Futteraufnahme prüfen.',
+      begruendung: 'Pferde fressen über den Tag verteilt; lange Fresspausen können auf Unwohlsein hindeuten – oder schlicht auf leere Raufe.',
+      quelle: null },
+    { id: 'B5', gruppe: 'Box · Alarm', titel: 'Wenig Liegen pro Tag',
+      art: 'Literatur', parameter: { min_min: 30 }, einheit: { min_min: 'min/24 h' },
+      wenn: 'in den letzten 24 h Überwachung weniger als {min_min} min Liegen erkannt wurden',
+      dann: 'Hinweis: möglicher Schlafmangel (REM-Schlaf braucht Liegen).',
+      begruendung: 'Etwa 30 min Liegen pro Tag gelten als Minimum für ausreichend REM-Schlaf.',
+      quelle: { text: 'Kelemen et al., Front. Vet. Sci. 2017 (PMC5339441)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5339441' } },
+    { id: 'B6', gruppe: 'Box · Alarm', titel: 'Pferd nicht erkannt',
+      art: 'App-Konvention', parameter: { max_min: 10 }, einheit: { max_min: 'min' },
+      wenn: 'länger als {max_min} min kein Pferd erkannt wird',
+      dann: 'Hinweis: Kamera, Licht oder Bildausschnitt prüfen.',
+      begruendung: 'Technische Ausfälle sollen nicht unbemerkt bleiben.',
+      quelle: null },
+    { id: 'B7', gruppe: 'Box · Alarm', titel: 'Alarm-Pause',
+      art: 'App-Konvention', parameter: { pause_min: 10 }, einheit: { pause_min: 'min' },
+      wenn: 'derselbe Alarm innerhalb von {pause_min} min erneut ausgelöst würde',
+      dann: 'wird er nicht noch einmal gesendet.',
+      begruendung: 'Verhindert Dauerklingeln.',
+      quelle: null }
+  ]
+};
+
+// ============================================================
+// SIGNAL – kleine, prüfbare Bausteine der Signalverarbeitung
+// ============================================================
+const Sig = {
+  mittel(a) { let s = 0, n = 0; for (const v of a) if (Number.isFinite(v)) { s += v; n++; } return n ? s / n : NaN; },
+  sd(a) { const m = Sig.mittel(a); let s = 0, n = 0; for (const v of a) if (Number.isFinite(v)) { s += (v - m) ** 2; n++; } return n > 1 ? Math.sqrt(s / (n - 1)) : NaN; },
+  median(a) { const b = a.filter(Number.isFinite).sort((x, y) => x - y); if (!b.length) return NaN; const k = b.length >> 1; return b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2; },
+  ungerade(n) { n = Math.max(1, Math.round(n)); return n % 2 ? n : n + 1; },
+
+  // Lücken (NaN) linear füllen; liefert auch eine Maske der gefüllten Stellen
+  fuelle(a) {
+    const n = a.length, w = Float64Array.from(a), luecke = new Uint8Array(n);
+    let erster = -1;
+    for (let i = 0; i < n; i++) if (Number.isFinite(w[i])) { erster = i; break; }
+    if (erster < 0) return { werte: w, luecke: luecke.fill(1), gueltig: 0 };
+    for (let i = 0; i < erster; i++) { w[i] = w[erster]; luecke[i] = 1; }
+    let letzter = erster;
+    for (let i = erster + 1; i < n; i++) {
+      if (Number.isFinite(w[i])) {
+        for (let k = letzter + 1; k < i; k++) { w[k] = w[letzter] + (w[i] - w[letzter]) * (k - letzter) / (i - letzter); luecke[k] = 1; }
+        letzter = i;
+      }
+    }
+    for (let i = letzter + 1; i < n; i++) { w[i] = w[letzter]; luecke[i] = 1; }
+    let g = 0; for (let i = 0; i < n; i++) if (!luecke[i]) g++;
+    return { werte: w, luecke, gueltig: g / n };
+  },
+
+  // Zentrierter gleitender Mittelwert (am Rand mit verfügbaren Werten)
+  gleitMittel(a, fenster) {
+    const n = a.length, h = fenster >> 1, out = new Float64Array(n);
+    const ps = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) ps[i + 1] = ps[i] + a[i];
+    for (let i = 0; i < n; i++) { const lo = Math.max(0, i - h), hi = Math.min(n - 1, i + h); out[i] = (ps[hi + 1] - ps[lo]) / (hi - lo + 1); }
+    return out;
+  },
+  gleitMedian(a, fenster) {
+    const n = a.length, h = fenster >> 1, out = new Float64Array(n);
+    for (let i = 0; i < n; i++) { const lo = Math.max(0, i - h), hi = Math.min(n - 1, i + h); out[i] = Sig.median(Array.from(a.slice(lo, hi + 1))); }
+    return out;
+  },
+
+  // Butterworth-Tiefpass 2. Ordnung, vorwärts + rückwärts (phasenfrei)
+  tiefpass(a, fc, fs) {
+    const n = a.length; if (n < 8 || fc >= fs / 2) return Float64Array.from(a);
+    const w0 = 2 * Math.PI * fc / fs, cw = Math.cos(w0), al = Math.sin(w0) / (2 * Math.SQRT1_2);
+    const a0 = 1 + al, b0 = (1 - cw) / 2 / a0, b1 = (1 - cw) / a0, b2 = b0, a1 = -2 * cw / a0, a2 = (1 - al) / a0;
+    const pad = Math.min(n - 1, Math.round(fs * 0.5));
+    const x = new Float64Array(n + 2 * pad);
+    for (let i = 0; i < pad; i++) x[i] = 2 * a[0] - a[pad - i];
+    for (let i = 0; i < n; i++) x[pad + i] = a[i];
+    for (let i = 0; i < pad; i++) x[pad + n + i] = 2 * a[n - 1] - a[n - 2 - i];
+    const lauf = (s) => { const y = new Float64Array(s.length); let x1 = s[0], x2 = s[0], y1 = s[0], y2 = s[0];
+      for (let i = 0; i < s.length; i++) { const v = b0 * s[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = s[i]; y2 = y1; y1 = v; y[i] = v; } return y; };
+    let y = lauf(x); y.reverse(); y = lauf(y); y.reverse();
+    return y.slice(pad, pad + n);
+  },
+
+  // Normierte Autokorrelation; gibt beste Verzögerung (in Samples, verfeinert) im Bereich zurück
+  periode(a, minLag, maxLag) {
+    const n = a.length, m = Sig.mittel(a); let e = 0;
+    for (let i = 0; i < n; i++) e += (a[i] - m) ** 2;
+    if (!e) return { lag: NaN, guete: 0 };
+    const r = []; let best = -Infinity, bi = -1;
+    for (let L = minLag; L <= Math.min(maxLag, n - 2); L++) {
+      let s = 0; for (let i = 0; i + L < n; i++) s += (a[i] - m) * (a[i + L] - m);
+      const v = s / e; r.push(v); if (v > best) { best = v; bi = L; }
+    }
+    if (bi < 0) return { lag: NaN, guete: 0 };
+    const k = bi - minLag; let lag = bi;
+    if (k > 0 && k < r.length - 1) { const d = r[k - 1] - 2 * r[k] + r[k + 1]; if (d) lag = bi + 0.5 * (r[k - 1] - r[k + 1]) / d; }
+    return { lag, guete: best };
+  },
+
+  // Lokale Minima mit Mindestabstand
+  minima(a, halbFenster, rand, minAbstand) {
+    const n = a.length, kand = [];
+    for (let i = Math.max(rand, halbFenster); i < n - Math.max(rand, halbFenster); i++) {
+      let ok = true;
+      for (let k = i - halbFenster; k <= i + halbFenster; k++) if (a[k] < a[i] || (a[k] === a[i] && k < i)) { ok = false; break; }
+      if (ok) kand.push(i);
+    }
+    const out = [];
+    for (const i of kand) {
+      if (out.length && i - out[out.length - 1] < minAbstand) { if (a[i] < a[out[out.length - 1]]) out[out.length - 1] = i; }
+      else out.push(i);
+    }
+    return out;
+  },
+
+  // Ausgleichspolynom 2. Grades (robust gegen Rauschen im Maßstab)
+  poly2(x, y) {
+    const S = Array(5).fill(0), T = Array(3).fill(0); let x0 = 0, n = 0;
+    for (let i = 0; i < x.length; i++) if (Number.isFinite(y[i])) { x0 += x[i]; n++; }
+    x0 /= n || 1;
+    for (let i = 0; i < x.length; i++) { if (!Number.isFinite(y[i])) continue; const u = x[i] - x0; let p = 1;
+      for (let k = 0; k < 5; k++) { S[k] += p; if (k < 3) T[k] += p * y[i]; p *= u; } }
+    const M = [[S[0], S[1], S[2]], [S[1], S[2], S[3]], [S[2], S[3], S[4]]];
+    const det = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    const D = det(M); if (!D) { const m = Sig.mittel(y); return () => m; }
+    const c = [0, 1, 2].map(j => det(M.map((r, i) => r.map((v, k) => k === j ? T[i] : v))) / D);
+    return (xx) => { const u = xx - x0; return c[0] + c[1] * u + c[2] * u * u; };
+  },
+
+  regression(x, y) {
+    let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (let i = 0; i < x.length; i++) if (Number.isFinite(x[i]) && Number.isFinite(y[i])) { n++; sx += x[i]; sy += y[i]; sxx += x[i] * x[i]; sxy += x[i] * y[i]; }
+    const d = n * sxx - sx * sx; if (n < 2 || !d) return { a: n ? sy / n : NaN, b: 0, n };
+    const b = (n * sxy - sx * sy) / d; return { a: (sy - b * sx) / n, b, n };
+  }
+};
+
+// ============================================================
+// GANG – Lahmheitsanalyse aus Video mit farbigen Klebepunkten
+// Ablauf: Marker finden → Rollen zuordnen → Signal glätten →
+// Schritte finden → Seite bestimmen → Kennwerte → Regeln
+// ============================================================
+const zahl = (v, d = 1) => Number.isFinite(v) ? v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
+const Gang = {
+  // ---------- 1. Markererkennung ----------
+  zielAusRgb(r, g, b, toleranzGrad) {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0; if (d) { if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+    const s = mx ? d / mx : 0, v = mx / 255;
+    return { h, s, v, tol: toleranzGrad, sMin: Math.max(0.28, s * 0.55), vMin: Math.max(0.22, v * 0.45), rgb: [r, g, b] };
+  },
+
+  // Findet farbige Flecken. Rückgabe: [{x, y, a}] in Pixeln des übergebenen Bildes
+  findeBlobs(data, W, H, ziel) {
+    const sch = 2, w2 = (W / sch) | 0, h2 = (H / sch) | 0;
+    const { h: h0, tol, sMin, vMin } = ziel;
+    const passt = (o) => {
+      const r = data[o], g = data[o + 1], b = data[o + 2];
+      const mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b), d = mx - mn;
+      if (mx < vMin * 255 || !d || d < sMin * mx) return false;
+      let h; if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360;
+      let dh = Math.abs(h - h0); if (dh > 180) dh = 360 - dh; return dh <= tol;
+    };
+    const lab = new Int32Array(w2 * h2), par = [0];
+    const find = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+    for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) {
+      if (!passt(((y * sch) * W + x * sch) * 4)) continue;
+      const i = y * w2 + x, l = x ? lab[i - 1] : 0, u = y ? lab[i - w2] : 0;
+      if (!l && !u) { lab[i] = par.length; par.push(par.length); }
+      else if (l && u) { const a = find(l), b = find(u); lab[i] = a < b ? a : b; if (a !== b) par[a > b ? a : b] = a < b ? a : b; }
+      else lab[i] = l || u;
+    }
+    const st = new Map();
+    for (let i = 0; i < lab.length; i++) { if (!lab[i]) continue; const r = find(lab[i]), x = i % w2, y = (i / w2) | 0;
+      let s = st.get(r); if (!s) st.set(r, s = { x0: x, x1: x, y0: y, y1: y, n: 0 });
+      if (x < s.x0) s.x0 = x; if (x > s.x1) s.x1 = x; if (y < s.y0) s.y0 = y; if (y > s.y1) s.y1 = y; s.n++; }
+    const out = [], maxA = W * H * 0.02;
+    for (const s of st.values()) {
+      if (s.n < 1) continue;
+      let sx = 0, sy = 0, a = 0;
+      const xa = Math.max(0, (s.x0 - 1) * sch), xe = Math.min(W - 1, (s.x1 + 2) * sch), ya = Math.max(0, (s.y0 - 1) * sch), ye = Math.min(H - 1, (s.y1 + 2) * sch);
+      for (let y = ya; y <= ye; y++) for (let x = xa; x <= xe; x++) if (passt((y * W + x) * 4)) { sx += x; sy += y; a++; }
+      if (a >= 3 && a <= maxA) out.push({ x: sx / a, y: sy / a, a });
+    }
+    return out;
+  },
+
+  // ---------- 2. Rollen zuordnen (bildbezogen) ----------
+  // Oben-Mitte = Hauptmarker (Stirn bzw. Kruppe), unten = Fesseln, seitlich oben = Hüfthöcker
+  ordneZu(blobs) {
+    if (!blobs || !blobs.length) return null;
+    const b = [...blobs].sort((p, q) => p.y - q.y), top = b[0];
+    const dTop = 2 * Math.sqrt(top.a / Math.PI), spread = b[b.length - 1].y - top.y;
+    let oben = b, unten = [];
+    if (b.length >= 2 && spread > 10 * dTop) { const g = top.y + spread * 0.5; oben = b.filter(p => p.y < g); unten = b.filter(p => p.y >= g); }
+    unten = unten.sort((p, q) => q.y - p.y).slice(0, 2).sort((p, q) => p.x - q.x);
+    const xc = unten.length === 2 ? (unten[0].x + unten[1].x) / 2 : Sig.median(oben.map(p => p.x));
+    const prim = oben.reduce((m, p) => Math.abs(p.x - xc) < Math.abs(m.x - xc) ? p : m, oben[0]);
+    const rest = oben.filter(p => p !== prim && Math.abs(p.y - prim.y) < 6 * dTop);
+    const obenL = rest.filter(p => p.x < prim.x).sort((p, q) => q.x - p.x)[0] || null;
+    const obenR = rest.filter(p => p.x > prim.x).sort((p, q) => p.x - q.x)[0] || null;
+    return { prim, untenL: unten.length === 2 ? unten[0] : null, untenR: unten.length === 2 ? unten[1] : null, obenL, obenR };
+  },
+
+  // ---------- 3. Auswertung einer Bildfolge ----------
+  // frames: [{t, blobs}], opt: {fps, markerMm, richtung: 'auto'|'vorn'|'hinten', H}
+  verarbeite(frames, opt) {
+    const n = frames.length, fps = opt.fps;
+    if (n < fps * 2) throw new Error('Abschnitt zu kurz – mindestens 2 Sekunden auswählen.');
+    const rollen = frames.map(f => Gang.ordneZu(f.blobs));
+    // Sprünge des Hauptmarkers verwerfen
+    let letzt = null, verworfen = 0;
+    for (const r of rollen) {
+      if (!r) continue;
+      if (letzt && verworfen < 6 && Math.hypot(r.prim.x - letzt.x, r.prim.y - letzt.y) > 0.06 * opt.H) { r.prim = null; verworfen++; continue; }
+      letzt = r.prim; verworfen = 0;
+    }
+    const t = frames.map(f => f.t), arr = (f) => rollen.map(r => (r && r.prim && f(r)) ? f(r) : NaN);
+    const yP = arr(r => r.prim.y), aP = arr(r => r.prim.a);
+    const quote = yP.filter(Number.isFinite).length / n;
+    if (quote < 0.5) throw new Error(`Hauptmarker nur in ${Math.round(quote * 100)} % der Bilder gefunden – Markerfarbe oder Toleranz prüfen.`);
+
+    // Richtung: kommt das Pferd näher, wird der Marker größer
+    const reg = Sig.regression(t, aP.map(a => Math.log(a)));
+    let richtung = opt.richtung, richtungQuelle = 'gewählt';
+    if (richtung === 'auto') { richtung = reg.b > 0 ? 'vorn' : 'hinten'; richtungQuelle = Math.abs(reg.b) > 0.03 ? 'automatisch' : 'automatisch (unsicher)'; }
+    const bereich = richtung === 'vorn' ? 'Vorhand' : 'Hinterhand';
+    // Bild-links ist bei Ansicht von vorn die rechte Pferdeseite
+    const linksIstL = richtung === 'hinten';
+    const yFL = arr(r => (linksIstL ? r.untenL : r.untenR)?.y), yFR = arr(r => (linksIstL ? r.untenR : r.untenL)?.y);
+    const yHL = arr(r => (linksIstL ? r.obenL : r.obenR)?.y), yHR = arr(r => (linksIstL ? r.obenR : r.obenL)?.y);
+
+    // Maßstab mm/Pixel aus dem bekannten Markerdurchmesser, als glatte Kurve über die Zeit
+    const dpx = aP.map(a => 2 * Math.sqrt(a / Math.PI));
+    const roh = dpx.map(d => opt.markerMm / d);
+    const fit = Sig.poly2(t, roh);
+    const mmPx = t.map(fit);
+    // Höhe in mm relativ zur Bildmitte: so hebt sich die Perspektive (näher/weiter) weitgehend auf
+    const cy = opt.H / 2, fc = Math.min(10, fps * 0.3);
+    const fP = Sig.fuelle(yP);
+    const inMm = (werte) => Array.from(werte, (y, i) => (cy - y) * mmPx[i]);
+    const hLP = Sig.tiefpass(inMm(fP.werte), fc, fps);
+    // Schrittperiode (halber Zyklus) per Autokorrelation
+    const grob = Sig.gleitMittel(hLP, Sig.ungerade(fps));
+    const hp = hLP.map((v, i) => v - grob[i]);
+    const per = Sig.periode(hp, Math.round(0.2 * fps), Math.round(0.5 * fps));
+    if (!Number.isFinite(per.lag)) throw new Error('Kein gleichmäßiger Bewegungstakt erkennbar.');
+    const P = per.lag, zyklusFenster = Sig.ungerade(2 * P);
+    const trend = Sig.gleitMittel(hLP, zyklusFenster);
+    const dmm = hLP.map((v, i) => v - trend[i]);
+    const d = dmm;
+    const rand = zyklusFenster >> 1;
+    const mins = Sig.minima(d, Math.max(2, Math.round(0.35 * P)), rand, Math.round(0.6 * P));
+
+    // Fesseln → welches Bein steht beim Tiefpunkt?
+    const detr = (y) => { const f = Sig.fuelle(y); if (f.gueltig < 0.6) return null; const h = Sig.tiefpass(inMm(f.werte), fc, fps); const tr = Sig.gleitMittel(h, zyklusFenster); return h.map((v, i) => v - tr[i]); };
+    const hfL = detr(yFL), hfR = detr(yFR);
+    const fesseln = !!(hfL && hfR);
+    const stimmen = mins.map(i => { if (!fesseln) return null; const diff = hfL[i] - hfR[i]; return { seite: diff > 0 ? 'R' : 'L', w: Math.abs(diff) }; });
+
+    // In zusammenhängende Läufe teilen, je Lauf das abwechselnde Muster wählen
+    const laeufe = []; let lauf = [];
+    mins.forEach((m, k) => { if (lauf.length && m - mins[k - 1] > 1.6 * P) { laeufe.push(lauf); lauf = []; } lauf.push(k); });
+    if (lauf.length) laeufe.push(lauf);
+    const seiten = new Array(mins.length).fill(null); let treffer = 0, gezaehlt = 0;
+    for (const L of laeufe) {
+      let score = 0; L.forEach((k, j) => { const s = stimmen[k]; if (s) score += (s.seite === (j % 2 ? 'R' : 'L') ? 1 : -1) * s.w; });
+      const ersterL = score >= 0;
+      L.forEach((k, j) => { const sei = (j % 2 === 0) === ersterL ? 'L' : 'R'; seiten[k] = sei; const s = stimmen[k]; if (s) { gezaehlt++; if (s.seite === sei) treffer++; } });
+    }
+    const uebereinstimmung = gezaehlt ? treffer / gezaehlt : 0;
+
+    // Hüfthöcker (nur Ansicht von hinten)
+    const hipL = richtung === 'hinten' ? detr(yHL) : null, hipR = richtung === 'hinten' ? detr(yHR) : null;
+
+    // Bewegungszyklen: L-Tiefpunkt → R-Tiefpunkt → nächster L-Tiefpunkt
+    const zyklen = [];
+    for (const L of laeufe) for (let j = 0; j + 2 < L.length; j++) {
+      const k = L[j]; if (seiten[k] !== 'L') continue;
+      const a = mins[k], b = mins[L[j + 1]], c = mins[L[j + 2]];
+      const dauer = (c - a) / fps; if (dauer < 0.4 || dauer > 1.4) continue;
+      let lk = 0; for (let i = a; i <= c; i++) if (fP.luecke[i]) lk++;
+      if (lk > 3) continue;
+      const lin = (i) => dmm[a] + (dmm[c] - dmm[a]) * (i - a) / (c - a), v = (i) => dmm[i] - lin(i);
+      let maxL = -Infinity, maxR = -Infinity;
+      for (let i = a; i <= b; i++) maxL = Math.max(maxL, v(i));
+      for (let i = b; i <= c; i++) maxR = Math.max(maxR, v(i));
+      const minL = 0, minR = v(b);
+      const z = { t: t[a], dauer, dmin: minR - minL, dmax: maxL - maxR, hub: ((maxL - minL) + (maxR - minR)) / 2 };
+      if (hipL && hipR) {
+        const sp = (h) => { let lo = Infinity, hi = -Infinity; for (let i = a; i <= c; i++) { const m = h[i]; if (m < lo) lo = m; if (m > hi) hi = m; } return hi - lo; };
+        z.hhd = sp(hipR) - sp(hipL);
+      }
+      zyklen.push(z);
+    }
+    const kw = (key) => { const w = zyklen.map(z => z[key]).filter(Number.isFinite); return { mittel: Sig.mittel(w), sd: Sig.sd(w), n: w.length }; };
+    const r1 = (v) => Math.round(v * 10) / 10;
+    return {
+      bereich, richtung, richtungQuelle,
+      n: zyklen.length,
+      dmin: kw('dmin'), dmax: kw('dmax'), hub: kw('hub'), hhd: hipL && hipR ? kw('hhd') : null,
+      seiteBekannt: fesseln, uebereinstimmung,
+      mmProPx: Sig.median(mmPx), mmProPxStreuung: Sig.sd(roh.map((v, i) => v - mmPx[i])) / Sig.median(mmPx), zyklusDauer: Sig.mittel(zyklen.map(z => z.dauer)),
+      erkennungsQuote: quote, fps,
+      zyklen: zyklen.map(z => ({ t: r1(z.t), dauer: Math.round(z.dauer * 1000) / 1000, dmin: r1(z.dmin), dmax: r1(z.dmax), hub: r1(z.hub), hhd: z.hhd != null ? r1(z.hhd) : null })),
+      signal: { t: t.slice(rand, n - rand).map(v => Math.round(v * 1000) / 1000), h: dmm.slice(rand, n - rand).map(r1), minima: mins.map((i, k) => ({ i: i - rand, seite: seiten[k] })).filter(m => m.i >= 0 && m.i < n - 2 * rand) }
+    };
+  },
+
+  // ---------- 4. Regeln auf eine Messung anwenden ----------
+  bewerte(k, RW) {
+    const R = Object.fromEntries(RW.regeln.map(r => [r.id, r.parameter]));
+    const bef = [], vorn = k.bereich === 'Vorhand';
+    const add = (regel, status, text) => bef.push({ regel, status, text });
+    const belastbar = k.n >= R.Q1.min;
+    if (!belastbar) add('Q1', 'warnung', `Nur ${k.n} Bewegungszyklen ausgewertet (mindestens ${R.Q1.min}). Ergebnis nicht belastbar – längere Strecke oder mehrere Durchgänge filmen.`);
+    const maxPx = vorn ? R.Q2.kopf_mm_px : R.Q2.becken_mm_px;
+    if (k.mmProPx > maxPx) add('Q2', 'warnung', `Ein Pixel entspricht ${zahl(k.mmProPx, 1)} mm (Grenze ${maxPx} mm). Näher heran, Tele-Objektiv oder 4K nutzen.`);
+    if (Number.isFinite(k.zyklusDauer) && (k.zyklusDauer < R.Q3.min_s || k.zyklusDauer > R.Q3.max_s)) add('Q3', 'warnung', `Ein Bewegungszyklus dauert im Mittel ${zahl(k.zyklusDauer, 2)} s – passt nicht sicher zum Trab.`);
+    let seiteOk = k.seiteBekannt && k.uebereinstimmung >= R.Q4.min_quote;
+    if (!k.seiteBekannt) add('Q4', 'info', 'Keine Fesselmarker erkannt – Stärke wird angegeben, die Seite bleibt offen.');
+    else if (!seiteOk) add('Q4', 'warnung', `Seitenzuordnung nur zu ${Math.round(k.uebereinstimmung * 100)} % eindeutig – Seite wird nicht angegeben.`);
+    const seiteTxt = (m) => seiteOk ? (m > 0 ? 'rechts' : 'links') : 'Seite offen';
+    const pruefe = (id, wert, name) => {
+      const g = R[id].grenzwert_mm, m = wert.mittel, sd = wert.sd;
+      if (!Number.isFinite(m)) return null;
+      const txt = `${name} ${m > 0 ? '+' : ''}${zahl(m, 1)} mm ± ${zahl(sd, 1)} (Grenzwert ${g} mm)`;
+      if (Math.abs(m) >= g) {
+        if (Number.isFinite(sd) && Math.abs(m) <= R.Q5.faktor * sd) { add(id, 'warnung', `${txt}: Grenzwert überschritten, aber uneinheitlich (Streuung zu groß).`); return null; }
+        add(id, belastbar ? 'auffaellig' : 'info', `${txt}: auffällig, ${seiteTxt(m)}.`);
+        return seiteOk ? (m > 0 ? 'R' : 'L') : '?';
+      }
+      add(id, 'unauffaellig', `${txt}: unauffällig.`); return null;
+    };
+    let seite = null;
+    if (vorn) { const a = pruefe('V1', k.dmin, 'HDmin'), b = pruefe('V2', k.dmax, 'HDmax'); seite = a || b; }
+    else {
+      const a = pruefe('H1', k.dmin, 'PDmin'), b = pruefe('H2', k.dmax, 'PDmax'); seite = a || b;
+      if (k.hhd && Number.isFinite(k.hhd.mittel) && seite && seite !== '?') {
+        const hs = k.hhd.mittel > 0 ? 'R' : 'L';
+        add('H3', hs === seite ? 'info' : 'warnung', hs === seite ? `Hüfthöcker-Hub bestätigt die Seite (${zahl(k.hhd.mittel, 1)} mm).` : `Hüfthöcker-Hub zeigt auf die andere Seite (${zahl(k.hhd.mittel, 1)} mm) – Befund unsicher.`);
+      }
+    }
+    const status = bef.some(b => b.status === 'auffaellig') ? 'auffaellig' : bef.some(b => b.status === 'warnung') ? 'warnung' : 'unauffaellig';
+    return { befunde: bef, status, seite, belastbar };
+  },
+
+  // Gesamtbewertung je Pferd: jüngste Vorhand- und Hinterhandmessung kombinieren
+  gesamt(messungen, RW) {
+    const neu = (b) => messungen.filter(m => m.k.bereich === b).sort((x, y) => y.datum.localeCompare(x.datum))[0];
+    const v = neu('Vorhand'), h = neu('Hinterhand');
+    const bv = v && Gang.bewerte(v.k, RW), bh = h && Gang.bewerte(h.k, RW);
+    const out = [];
+    const sn = (s) => s === 'R' ? 'rechts' : s === 'L' ? 'links' : 'Seite offen';
+    if (bv) out.push({ regel: 'V', status: bv.seite ? 'auffaellig' : bv.status === 'warnung' ? 'warnung' : 'unauffaellig', text: bv.seite ? `Vorhand: Hinweis auf Lahmheit ${sn(bv.seite)}.` : 'Vorhand: keine Auffälligkeit über den Grenzwerten.' });
+    else out.push({ regel: 'V', status: 'info', text: 'Vorhand: noch keine Messung (Video von vorn).' });
+    if (bh) out.push({ regel: 'H', status: bh.seite ? 'auffaellig' : bh.status === 'warnung' ? 'warnung' : 'unauffaellig', text: bh.seite ? `Hinterhand: Hinweis auf Lahmheit ${sn(bh.seite)}.` : 'Hinterhand: keine Auffälligkeit über den Grenzwerten.' });
+    else out.push({ regel: 'H', status: 'info', text: 'Hinterhand: noch keine Messung (Video von hinten).' });
+    if (bv?.seite && bh?.seite && bv.seite !== '?' && bh.seite !== '?') {
+      if (bv.seite === bh.seite) out.push({ regel: 'K1', status: 'info', text: `Kopfnicken und Hinterhand-Befund liegen beide ${sn(bh.seite)}: Das Kopfnicken kann eine Ausgleichsbewegung der Hinterhand sein. Primär die Hinterhand ${sn(bh.seite)} abklären lassen.` });
+      else out.push({ regel: 'K2', status: 'info', text: `Vorhand ${sn(bv.seite)} und Hinterhand ${sn(bh.seite)} liegen diagonal: Die Beckenasymmetrie kann eine Ausgleichsbewegung der Vorhand sein. Primär die Vorhand ${sn(bv.seite)} abklären lassen.` });
+    }
+    out.push({ regel: 'G1', status: 'info', text: 'Gilt nur für Trab an der Hand auf gerader Linie. Kein Ersatz für die tierärztliche Untersuchung.' });
+    return { befunde: out, v, h };
+  }
+};
+
+// ============================================================
+// BOX-LOGIK – reiner Zustandsautomat (ohne Kamera, testbar)
+// Eingang je Takt: erkannter Pferde-Rahmen, Bewegung, Zeit.
+// Ausgang: Zustand (stehen/liegen/fressen/unsichtbar), Ereignisse, Alarme.
+// ============================================================
+class BoxLogik {
+  constructor(RW, kalib) {
+    this.setRegeln(RW);
+    this.kalib = kalib || { proben: [], zone: null };   // proben: [{unten, hoehe}] beim Stehen; zone: [x0,y0,x1,y1] normiert
+    this.zustand = 'unsichtbar'; this.seit = null;
+    this.kandidat = null; this.kandidatSeit = null;
+    this.segmente = [];          // {z, start, ende}
+    this.ereignisse = [];        // {typ, t, text}
+    this.hinlegen = []; this.unruhe = [];
+    this.unruheSeit = null; this.unruheGemeldet = false;
+    this.letzterAlarm = {}; this.letztesFressen = null; this.startZeit = null;
+    this.hoehenVerlauf = [];
+  }
+  setRegeln(RW) { this.R = Object.fromEntries(RW.regeln.map(r => [r.id, r.parameter])); }
+
+  // Erwartete Stehhöhe an der Bildposition (Unterkante) – lineares Modell aus Kalibrierproben
+  erwarteteHoehe(unten) {
+    const p = this.kalib.proben;
+    if (p.length >= 10) {
+      const r = Sig.regression(p.map(q => q.unten), p.map(q => q.hoehe));
+      const spanne = Math.max(...p.map(q => q.unten)) - Math.min(...p.map(q => q.unten));
+      if (spanne > 0.08 && r.b > 0) return r.a + r.b * unten;
+      return Sig.median(p.map(q => q.hoehe));
+    }
+    // Ohne Kalibrierung: 90-%-Wert der bisher gesehenen Höhen
+    const h = this.hoehenVerlauf; if (h.length < 20) return NaN;
+    const s = [...h].sort((a, b) => a - b); return s[Math.floor(s.length * 0.9)];
+  }
+  kalibriert() { return this.kalib.proben.length >= 10; }
+  kalibrierProbe(box) { if (box) this.kalib.proben.push({ unten: box.y + box.h, hoehe: box.h }); if (this.kalib.proben.length > 600) this.kalib.proben.shift(); }
+
+  // Rohzustand eines einzelnen Takts
+  rohZustand(m) {
+    if (!m.box) return { z: 'unsichtbar', anteil: NaN };
+    const b = m.box; this.hoehenVerlauf.push(b.h); if (this.hoehenVerlauf.length > 3000) this.hoehenVerlauf.shift();
+    const erw = this.erwarteteHoehe(b.y + b.h), anteil = b.h / erw;
+    if (Number.isFinite(anteil) && anteil < this.R.B0.hoehen_anteil) return { z: 'liegen', anteil };
+    const zo = this.kalib.zone;
+    if (zo) {
+      const ix = Math.max(0, Math.min(b.x + b.w, zo[2]) - Math.max(b.x, zo[0])), iy = Math.max(0, Math.min(b.y + b.h, zo[3]) - Math.max(b.y, zo[1]));
+      const ueb = (ix * iy) / ((zo[2] - zo[0]) * (zo[3] - zo[1]));
+      if (ueb >= this.R.B0b.ueberdeckung && (m.bewegungZone ?? 0) >= 0.015) return { z: 'fressen', anteil };
+    }
+    return { z: 'stehen', anteil };
+  }
+
+  // Ein Takt; t in ms. Gibt {zustand, anteil, neueEreignisse, alarme}
+  takt(t, m) {
+    if (this.startZeit == null) this.startZeit = t;
+    const neu = [], alarme = [];
+    const roh = this.rohZustand(m);
+    // Entprellen: neuer Zustand muss eine Haltezeit überdauern
+    const halte = (roh.z === 'fressen' ? this.R.B0b.haltezeit_s : this.R.B0.haltezeit_s) * 1000;
+    if (this.seit == null) { this.zustand = roh.z; this.seit = t; this.segmente.push({ z: roh.z, start: t, ende: t }); }
+    if (roh.z !== this.zustand) {
+      if (this.kandidat !== roh.z) { this.kandidat = roh.z; this.kandidatSeit = t; }
+      else if (t - this.kandidatSeit >= halte) {
+        const alt = this.zustand; this.zustand = roh.z; this.seit = this.kandidatSeit;
+        const seg = this.segmente[this.segmente.length - 1]; seg.ende = this.kandidatSeit;
+        this.segmente.push({ z: roh.z, start: this.kandidatSeit, ende: t });
+        if (roh.z === 'liegen' && alt !== 'unsichtbar') { this.hinlegen.push(this.kandidatSeit); neu.push({ typ: 'hinlegen', t: this.kandidatSeit, text: 'Pferd hat sich hingelegt' }); }
+        if (alt === 'liegen' && roh.z !== 'unsichtbar') neu.push({ typ: 'aufstehen', t: this.kandidatSeit, text: 'Pferd ist aufgestanden' });
+        this.kandidat = null; this.unruheSeit = null; this.unruheGemeldet = false;
+      }
+    } else this.kandidat = null;
+    this.segmente[this.segmente.length - 1].ende = t;
+    if (this.zustand === 'fressen') this.letztesFressen = t;
+
+    // Unruhe im Liegen
+    if (this.zustand === 'liegen' && (m.bewegung ?? 0) >= this.R.B3.bewegung) {
+      if (this.unruheSeit == null) this.unruheSeit = t;
+      if (!this.unruheGemeldet && t - this.unruheSeit >= this.R.B3.dauer_s * 1000) { this.unruheGemeldet = true; this.unruhe.push(t); neu.push({ typ: 'unruhe', t, text: 'Starke Bewegung im Liegen (Wälzen?)' }); }
+    } else { this.unruheSeit = null; this.unruheGemeldet = false; }
+
+    // Alarmregeln
+    const pause = this.R.B7.pause_min * 60000;
+    const alarm = (id, stufe, titel, text) => { if (this.letzterAlarm[id] && t - this.letzterAlarm[id] < pause) return; this.letzterAlarm[id] = t; alarme.push({ regel: id, stufe, titel, text, t }); };
+    if (this.zustand === 'liegen' && t - this.seit > this.R.B1.max_min * 60000) alarm('B1', 'alarm', 'Langes Liegen', `Das Pferd liegt seit ${Math.round((t - this.seit) / 60000)} min am Stück.`);
+    const imFenster = (arr, min) => arr.filter(x => t - x <= min * 60000).length;
+    const nH = imFenster(this.hinlegen, this.R.B2.fenster_min);
+    if (nH >= this.R.B2.anzahl) alarm('B2', 'alarm', 'Häufiges Hinlegen', `${nH}-mal hingelegt in ${this.R.B2.fenster_min} min – mögliches Kolikzeichen.`);
+    const nU = imFenster(this.unruhe, this.R.B3.fenster_min);
+    if (nU >= this.R.B3.anzahl) alarm('B3', 'alarm', 'Unruhe im Liegen', `${nU}-mal starke Bewegung im Liegen in ${this.R.B3.fenster_min} min – mögliches Wälzen.`);
+    const ohneFressen = t - (this.letztesFressen ?? this.startZeit);
+    if (this.kalib.zone && ohneFressen > this.R.B4.max_h * 3600000) alarm('B4', 'hinweis', 'Lange kein Fressen', `Seit ${(ohneFressen / 3600000).toFixed(1)} h kein Fressen erkannt.`);
+    if (this.zustand === 'unsichtbar' && t - this.seit > this.R.B6.max_min * 60000) alarm('B6', 'hinweis', 'Pferd nicht erkannt', `Seit ${Math.round((t - this.seit) / 60000)} min kein Pferd im Bild erkannt – Kamera prüfen.`);
+    if (t - this.startZeit >= 24 * 3600000) {
+      const liegen = this.dauer('liegen', t - 24 * 3600000, t) / 60000;
+      if (liegen < this.R.B5.min_min) alarm('B5', 'hinweis', 'Wenig Liegen', `In den letzten 24 h nur ${Math.round(liegen)} min Liegen erkannt.`);
+    }
+    this.ereignisse.push(...neu, ...alarme.map(a => ({ typ: 'alarm', t: a.t, text: `${a.titel}: ${a.text}`, regel: a.regel })));
+    return { zustand: this.zustand, seit: this.seit, roh: roh.z, anteil: roh.anteil, neueEreignisse: neu, alarme };
+  }
+
+  // Summe der Dauer eines Zustands im Zeitraum
+  dauer(z, von, bis) {
+    let s = 0; for (const g of this.segmente) if (g.z === z) s += Math.max(0, Math.min(g.ende, bis) - Math.max(g.start, von)); return s;
+  }
+}
+
+// ============================================================
+// APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
+// ============================================================
+const VERSION = 'V02';
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const speicher = {
+  lies(k, std) { try { const v = localStorage.getItem('gangbild.' + k); return v ? JSON.parse(v) : std; } catch { return std; } },
+  schreib(k, v) { try { localStorage.setItem('gangbild.' + k, JSON.stringify(v)); return true; } catch (e) { protokoll('Speichern fehlgeschlagen: ' + e.message, 'fehler'); return false; } }
+};
+const fmt = (v, d = 1) => Number.isFinite(v) ? v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
+const vz = (v, d = 1) => Number.isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), d) : '–';
+const uhr = (ms) => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const tagSchluessel = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const herunterladen = (name, inhalt, typ) => { const b = inhalt instanceof Blob ? inhalt : new Blob([inhalt], { type: typ }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+const STATUS = { auffaellig: ['ernst', 'Auffällig'], unauffaellig: ['gut', 'Unauffällig'], warnung: ['warn', 'Warnung'], info: ['info', 'Hinweis'], alarm: ['krit', 'Alarm'], hinweis: ['warn', 'Hinweis'] };
+const statusHtml = (s) => { const [k, w] = STATUS[s] || STATUS.info; return `<span class="status ${k}"><i></i>${w}</span>`; };
+
+// ---------- Ablaufprotokoll ----------
+const protokollEintraege = [];
+function protokoll(text, typ = 'info') {
+  const e = { zeit: Date.now(), text, typ }; protokollEintraege.unshift(e); if (protokollEintraege.length > 300) protokollEintraege.pop();
+  const li = document.createElement('li'); if (typ === 'fehler') li.className = 'fehler';
+  li.innerHTML = `<time>${new Date(e.zeit).toLocaleTimeString('de-DE')}</time>${esc(text)}`;
+  const l = $('protokollListe'); l.prepend(li); while (l.children.length > 300) l.lastChild.remove();
+  if (typ === 'fehler') { const z = $('zaehlerFehler'); z.hidden = false; z.textContent = String(protokollEintraege.filter(x => x.typ === 'fehler').length); }
+}
+window.addEventListener('error', (e) => protokoll('Fehler: ' + e.message, 'fehler'));
+window.addEventListener('unhandledrejection', (e) => protokoll('Fehler: ' + (e.reason?.message || e.reason), 'fehler'));
+
+// ---------- Regelwerk laden ----------
+let RW = ladeRegelwerk();
+function ladeRegelwerk() {
+  const std = JSON.parse(JSON.stringify(REGELWERK_STANDARD));
+  const gesp = speicher.lies('regelwerk', null);
+  if (gesp?.regeln) for (const r of std.regeln) { const g = gesp.regeln.find(x => x.id === r.id); if (g?.parameter) for (const k of Object.keys(r.parameter)) if (Number.isFinite(g.parameter[k])) r.parameter[k] = g.parameter[k]; }
+  return std;
+}
+
+// ---------- Navigation, Leiste, Theme ----------
+const ANSICHTEN = ['gang', 'ergebnis', 'box', 'verlauf', 'regeln', 'anleitung'];
+function zeige(ziel) {
+  for (const a of ANSICHTEN) $('ansicht-' + a).hidden = a !== ziel;
+  document.querySelectorAll('.eintrag[data-ziel]').forEach(b => { if (b.dataset.ziel === ziel) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  if (ziel === 'ergebnis') zeichneErgebnis();
+  if (ziel === 'verlauf') zeichneVerlauf();
+  if (ziel === 'regeln') zeichneRegeln();
+  if (window.matchMedia('(max-width: 600px)').matches) setzeLeiste(false);
+  $('inhalt').scrollTo?.(0, 0); window.scrollTo(0, 0);
+}
+document.querySelectorAll('.eintrag[data-ziel]').forEach(b => b.addEventListener('click', () => zeige(b.dataset.ziel)));
+function setzeLeiste(offen) {
+  $('leiste').dataset.offen = String(offen); $('menueKnopf').setAttribute('aria-expanded', String(offen));
+  document.body.dataset.leiste = offen ? 'offen' : 'zu'; speicher.schreib('leiste', offen);
+  setTimeout(neuZeichnen, 480);
+}
+$('menueKnopf').addEventListener('click', () => setzeLeiste($('leiste').dataset.offen !== 'true'));
+$('messGruppe').querySelector('summary').addEventListener('click', (e) => { if ($('leiste').dataset.offen !== 'true') { e.preventDefault(); setzeLeiste(true); $('messGruppe').open = true; } });
+$('protokollKnopf').addEventListener('click', () => setzePanel($('protokollPanel').dataset.offen !== 'true'));
+$('protokollZu').addEventListener('click', () => setzePanel(false));
+function setzePanel(offen) { $('protokollPanel').dataset.offen = String(offen); $('protokollKnopf').setAttribute('aria-expanded', String(offen)); if (offen) { $('zaehlerFehler').hidden = true; $('protokollZu').focus(); } }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('protokollPanel').dataset.offen === 'true') { setzePanel(false); $('protokollKnopf').focus(); } });
+function setzeTheme(dunkel, merken = true) {
+  document.documentElement.dataset.theme = dunkel ? 'dark' : 'light'; $('nachtSchalter').setAttribute('aria-checked', String(dunkel));
+  if (merken) speicher.schreib('theme', dunkel ? 'dark' : 'light'); neuZeichnen();
+}
+$('nachtSchalter').addEventListener('click', () => setzeTheme(document.documentElement.dataset.theme !== 'dark'));
+$('transparenzSchalter').addEventListener('click', () => { const an = $('transparenzSchalter').getAttribute('aria-checked') !== 'true'; $('transparenzSchalter').setAttribute('aria-checked', String(an)); document.documentElement.dataset.transparenz = an ? 'reduziert' : ''; speicher.schreib('transparenz', an); });
+function initOberflaeche() {
+  const th = speicher.lies('theme', null);
+  setzeTheme(th ? th === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches, false);
+  if (speicher.lies('transparenz', false)) $('transparenzSchalter').click();
+  const schmal = window.matchMedia('(max-width: 600px)').matches;
+  setzeLeiste(schmal ? false : speicher.lies('leiste', true));
+  $('versionAnzeige').textContent = VERSION;
+  protokoll(`Gangbild ${VERSION} gestartet`);
+}
+let zeichenTimer; window.addEventListener('resize', () => { clearTimeout(zeichenTimer); zeichenTimer = setTimeout(neuZeichnen, 150); });
+function neuZeichnen() {
+  if (!$('ansicht-ergebnis').hidden) zeichneErgebnis();
+  if (!$('ansicht-verlauf').hidden) zeichneVerlauf();
+  if (!$('ansicht-gang').hidden && G.geladen) zeichneVorschau();
+}
+
+// ============================================================
+// GANGANALYSE
+// ============================================================
+const G = { geladen: false, arbeitW: 0, arbeitH: 0, ziel: Gang.zielAusRgb(255, 43, 180, 18), bild: null, abbruch: false, laeuft: false, blobs: [] };
+const qv = $('quellVideo');
+const arbeit = document.createElement('canvas'); const actx = arbeit.getContext('2d', { willReadFrequently: true });
+const sucheZu = (t) => new Promise((res) => { let fertig = false; const ok = () => { if (fertig) return; fertig = true; qv.removeEventListener('seeked', ok); res(); }; qv.addEventListener('seeked', ok); qv.currentTime = Math.min(Math.max(0, t), qv.duration || t); setTimeout(ok, 3000); });
+
+$('videoDatei').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { await ladeVideo(f); } catch (err) { protokoll('Video konnte nicht geladen werden: ' + err.message, 'fehler'); $('videoInfo').textContent = 'Video konnte nicht geladen werden.'; }
+});
+async function ladeVideo(f) {
+  G.datei = f.name; G.geladen = false;
+  if (qv.src) URL.revokeObjectURL(qv.src);
+  qv.src = URL.createObjectURL(f);
+  await new Promise((res, rej) => { qv.onloadedmetadata = res; qv.onerror = () => rej(new Error('Format wird nicht unterstützt')); });
+  const sc = Math.min(1, 1080 / Math.min(qv.videoWidth, qv.videoHeight));
+  G.arbeitW = Math.round(qv.videoWidth * sc); G.arbeitH = Math.round(qv.videoHeight * sc);
+  arbeit.width = G.arbeitW; arbeit.height = G.arbeitH;
+  const fps = await erkenneFps();
+  if (fps) { $('fpsFeld').value = fps; $('fpsHinweis').textContent = `erkannt: ${fps} fps`; } else $('fpsHinweis').textContent = 'nicht erkannt – bitte prüfen';
+  $('zeitRegler').max = qv.duration.toFixed(2); $('zeitRegler').disabled = false;
+  $('startZeit').value = 0; $('endZeit').value = qv.duration.toFixed(2); $('startZeit').max = $('endZeit').max = qv.duration.toFixed(2);
+  $('videoInfo').textContent = `${f.name} · ${qv.videoWidth}×${qv.videoHeight} · ${fmt(qv.duration, 1)} s`;
+  if (Math.min(qv.videoWidth, qv.videoHeight) < 720) protokoll(`Geringe Auflösung (${qv.videoWidth}×${qv.videoHeight}) – für Messungen besser 1080p oder 4K.`, 'fehler');
+  G.geladen = true; $('auswerten').disabled = false; $('vorschauLeer').hidden = true; $('vorschau').hidden = false;
+  if (!$('pferdName').value) $('pferdName').value = f.name.replace(/\.[^.]+$/, '');
+  protokoll(`Video geladen: ${f.name} (${qv.videoWidth}×${qv.videoHeight}, ${fmt(qv.duration, 1)} s)`);
+  await geheZu(Math.min(1, qv.duration / 2));
+}
+async function erkenneFps() {
+  if (!('requestVideoFrameCallback' in HTMLVideoElement.prototype)) return null;
+  const zeiten = [];
+  try {
+    await new Promise((res) => {
+      const cb = (now, meta) => { zeiten.push(meta.mediaTime); if (zeiten.length < 25) qv.requestVideoFrameCallback(cb); else res(); };
+      qv.requestVideoFrameCallback(cb); qv.playbackRate = 1; qv.play().catch(res); setTimeout(res, 2500);
+    });
+  } finally { qv.pause(); }
+  const d = []; for (let i = 1; i < zeiten.length; i++) if (zeiten[i] > zeiten[i - 1]) d.push(zeiten[i] - zeiten[i - 1]);
+  const m = Sig.median(d); if (!Number.isFinite(m) || m <= 0) return null;
+  const roh = 1 / m, std = [24, 25, 30, 48, 50, 60, 100, 120, 240];
+  return std.reduce((b, s) => Math.abs(s - roh) < Math.abs(b - roh) ? s : b, 30);
+}
+async function geheZu(t) {
+  await sucheZu(t); actx.drawImage(qv, 0, 0, G.arbeitW, G.arbeitH);
+  G.bild = actx.getImageData(0, 0, G.arbeitW, G.arbeitH);
+  $('zeitRegler').value = t; $('zeitAnzeige').textContent = fmt(t, 2) + ' s';
+  erkenneVorschau();
+}
+function erkenneVorschau() {
+  if (!G.bild) return;
+  G.blobs = Gang.findeBlobs(G.bild.data, G.arbeitW, G.arbeitH, G.ziel);
+  const r = Gang.ordneZu(G.blobs);
+  const n = G.blobs.length;
+  $('erkennungInfo').textContent = n ? `${n} Punkt${n > 1 ? 'e' : ''} erkannt${r?.untenL ? ' · Fesseln gefunden' : ''}` : 'keine Punkte erkannt';
+  zeichneVorschau(r);
+}
+function zeichneVorschau(r = Gang.ordneZu(G.blobs)) {
+  const c = $('vorschau'), x = c.getContext('2d');
+  c.width = G.arbeitW; c.height = G.arbeitH; if (!G.bild) return;
+  x.putImageData(G.bild, 0, 0);
+  const lw = Math.max(2, G.arbeitW / 300), fs = Math.max(14, G.arbeitW / 45);
+  x.lineWidth = lw; x.font = `600 ${fs}px ${css('--schrift')}`;
+  const ring = (b, txt) => { if (!b) return; const rad = Math.max(8, Math.sqrt(b.a / Math.PI) * 2.2);
+    x.strokeStyle = css('--ring-hell'); x.lineWidth = lw + 2; x.beginPath(); x.arc(b.x, b.y, rad, 0, 7); x.stroke();
+    x.strokeStyle = css('--ring-dunkel'); x.lineWidth = lw; x.beginPath(); x.arc(b.x, b.y, rad, 0, 7); x.stroke();
+    if (txt) { const w = x.measureText(txt).width + 12; x.fillStyle = css('--overlay-grund'); x.fillRect(b.x + rad + 4, b.y - fs * 0.75, w, fs * 1.5); x.fillStyle = css('--overlay-text'); x.fillText(txt, b.x + rad + 10, b.y + fs * 0.35); } };
+  for (const b of G.blobs) ring(b, '');
+  if (r) { ring(r.prim, 'Hauptmarker'); ring(r.untenL, 'Fessel (Bild links)'); ring(r.untenR, 'Fessel (Bild rechts)'); ring(r.obenL, 'Hüfte (Bild links)'); ring(r.obenR, 'Hüfte (Bild rechts)'); }
+}
+$('zeitRegler').addEventListener('input', (e) => { if (G.geladen && !G.laeuft) geheZu(parseFloat(e.target.value)); });
+$('vorschau').addEventListener('click', (e) => {
+  if (!G.bild) return;
+  const c = e.currentTarget, rc = c.getBoundingClientRect();
+  const px = Math.round((e.clientX - rc.left) / rc.width * G.arbeitW), py = Math.round((e.clientY - rc.top) / rc.height * G.arbeitH);
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let y = py - 2; y <= py + 2; y++) for (let xx = px - 2; xx <= px + 2; xx++) { if (xx < 0 || y < 0 || xx >= G.arbeitW || y >= G.arbeitH) continue; const o = (y * G.arbeitW + xx) * 4; r += G.bild.data[o]; g += G.bild.data[o + 1]; b += G.bild.data[o + 2]; n++; }
+  setzeZiel(r / n, g / n, b / n);
+  protokoll(`Markerfarbe übernommen: rgb(${Math.round(r / n)}, ${Math.round(g / n)}, ${Math.round(b / n)})`);
+});
+function setzeZiel(r, g, b) {
+  G.ziel = Gang.zielAusRgb(r, g, b, +$('toleranz').value);
+  const hex = '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  $('farbWahl').value = hex; $('farbprobe').style.background = hex; erkenneVorschau();
+}
+$('farbWahl').addEventListener('input', (e) => { const h = e.target.value; setzeZiel(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)); });
+$('toleranz').addEventListener('input', (e) => { $('tolAnzeige').textContent = e.target.value + '°'; G.ziel.tol = +e.target.value; erkenneVorschau(); });
+$('farbprobe').style.background = $('farbWahl').value;
+$('startSetzen').addEventListener('click', () => $('startZeit').value = (+$('zeitRegler').value).toFixed(2));
+$('endeSetzen').addEventListener('click', () => $('endZeit').value = (+$('zeitRegler').value).toFixed(2));
+$('abbrechen').addEventListener('click', () => { G.abbruch = true; });
+$('auswerten').addEventListener('click', werteAus);
+
+async function werteAus() {
+  const fps = +$('fpsFeld').value, start = +$('startZeit').value, ende = Math.min(+$('endZeit').value, qv.duration);
+  const richtung = document.querySelector('input[name="richtung"]:checked').value, markerMm = +$('markerMm').value;
+  if (!(ende > start)) { $('laufStatus').textContent = 'Ende muss nach dem Start liegen.'; return; }
+  const n = Math.floor((ende - start) * fps); G.laeuft = true; G.abbruch = false;
+  $('auswerten').disabled = true; $('abbrechen').hidden = false; $('fortschritt').hidden = false; $('fortschritt').value = 0;
+  protokoll(`Auswertung gestartet: ${fmt(start, 2)}–${fmt(ende, 2)} s, ${n} Bilder`);
+  const frames = [], t0 = performance.now();
+  try {
+    for (let i = 0; i < n; i++) {
+      if (G.abbruch) throw new Error('Abgebrochen.');
+      const t = start + (i + 0.5) / fps;
+      await sucheZu(t); actx.drawImage(qv, 0, 0, G.arbeitW, G.arbeitH);
+      const img = actx.getImageData(0, 0, G.arbeitW, G.arbeitH);
+      frames.push({ t, blobs: Gang.findeBlobs(img.data, G.arbeitW, G.arbeitH, G.ziel) });
+      if (i % 10 === 0) { $('fortschritt').value = i / n; $('laufStatus').textContent = `Bild ${i} von ${n}`; $('auswerten').textContent = `Auswertung ${Math.round(i / n * 100)} %`; }
+    }
+    const k = Gang.verarbeite(frames, { fps, markerMm, richtung, H: G.arbeitH });
+    const m = { id: 'm' + Date.now(), datum: new Date().toISOString(), pferd: $('pferdName').value.trim() || 'Pferd', datei: G.datei, start, ende, k };
+    MESS.unshift(m); speichereMessungen(); MESS_AUSWAHL = m.id;
+    protokoll(`Auswertung fertig in ${fmt((performance.now() - t0) / 1000, 1)} s: ${k.bereich}, ${k.n} Zyklen`);
+    $('laufStatus').textContent = 'Fertig.'; zeige('ergebnis');
+  } catch (err) { $('laufStatus').textContent = err.message; protokoll('Auswertung: ' + err.message, 'fehler'); }
+  finally { G.laeuft = false; $('auswerten').disabled = false; $('auswerten').textContent = 'Abschnitt auswerten'; $('abbrechen').hidden = true; $('fortschritt').hidden = true; }
+}
+
+// ---------- Messungen speichern & anzeigen ----------
+let MESS = speicher.lies('messungen', []), MESS_AUSWAHL = MESS[0]?.id || null;
+function speichereMessungen() { MESS = MESS.slice(0, 40); speicher.schreib('messungen', MESS); aktualisiereMessListe(); }
+function staffeln(el) { if (!el) return; el.classList.add('staffel'); [...el.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 12))); }
+function aktualisiereMessListe() {
+  $('zaehlerMess').textContent = MESS.length;
+  $('messListe').innerHTML = MESS.slice(0, 12).map(m => { const b = Gang.bewerte(m.k, RW); const [k, w] = STATUS[b.status] || STATUS.info;
+    return `<li><button class="eintrag unter" data-mess="${m.id}" title="${esc(m.pferd)} · ${m.k.bereich} · ${w}"><span class="status ${k}" style="border:0;padding:0"><i></i></span><span class="label">${esc(m.pferd)} · ${m.k.bereich === 'Vorhand' ? 'vorn' : 'hinten'} · ${new Date(m.datum).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}</span></button></li>`; }).join('') || '<li class="klein gedimmt label" style="padding:6px 10px">noch keine</li>';
+  staffeln($('messListe'));
+  $('messListe').querySelectorAll('[data-mess]').forEach(b => b.addEventListener('click', () => { MESS_AUSWAHL = b.dataset.mess; zeige('ergebnis'); }));
+}
+aktualisiereMessListe();
+
+function zeichneErgebnis() {
+  const m = MESS.find(x => x.id === MESS_AUSWAHL) || MESS[0];
+  $('ergebnisLeer').hidden = !!m; $('gesamtKarte').hidden = !m; $('messKarte').hidden = !m; if (!m) return;
+  const k = m.k, vorn = k.bereich === 'Vorhand', N = vorn ? ['HDmin', 'HDmax'] : ['PDmin', 'PDmax'];
+  const ges = Gang.gesamt(MESS.filter(x => x.pferd === m.pferd), RW);
+  $('gesamtKarte').innerHTML = `<div class="karte-kopf"><h2>Gesamtbewertung · ${esc(m.pferd)}</h2><span class="klein gedimmt">jüngste Messung von vorn und von hinten</span></div>
+    <ul class="befunde">${ges.befunde.map(b => `<li class="befund">${statusHtml(b.status)}<div>${esc(b.text)}<div class="regel">Regel ${b.regel}</div></div></li>`).join('')}</ul>`;
+  const bw = Gang.bewerte(k, RW);
+  $('messKarte').innerHTML = `<div class="karte-kopf"><div><h2>${esc(m.pferd)} · ${k.bereich} (${vorn ? 'Kopf, von vorn' : 'Kruppe, von hinten'})</h2>
+      <p class="klein gedimmt">${new Date(m.datum).toLocaleString('de-DE')} · ${esc(m.datei || '')} · ${fmt(m.start, 1)}–${fmt(m.ende, 1)} s · Richtung ${k.richtungQuelle}</p></div>${statusHtml(bw.status)}</div>
+    <div class="kacheln">
+      <div class="kachel"><span class="name">${N[0]} (Stützphase)</span><span class="wert">${vz(k.dmin.mittel)} mm</span><span class="klein gedimmt">± ${fmt(k.dmin.sd)} mm</span></div>
+      <div class="kachel"><span class="name">${N[1]} (Abfußen)</span><span class="wert">${vz(k.dmax.mittel)} mm</span><span class="klein gedimmt">± ${fmt(k.dmax.sd)} mm</span></div>
+      <div class="kachel"><span class="name">Bewegungszyklen</span><span class="wert">${k.n}</span><span class="klein gedimmt">Ø ${fmt(k.zyklusDauer, 2)} s</span></div>
+      <div class="kachel"><span class="name">Auflösung</span><span class="wert">${fmt(k.mmProPx)} mm</span><span class="klein gedimmt">pro Pixel</span></div>
+      <div class="kachel"><span class="name">Seitenzuordnung</span><span class="wert">${k.seiteBekannt ? Math.round(k.uebereinstimmung * 100) + ' %' : 'offen'}</span><span class="klein gedimmt">${k.seiteBekannt ? 'über Fesselmarker' : 'keine Fesselmarker'}</span></div>
+      ${k.hhd ? `<div class="kachel"><span class="name">Hüfthöcker-Hub (R−L)</span><span class="wert">${vz(k.hhd.mittel)} mm</span><span class="klein gedimmt">± ${fmt(k.hhd.sd)} mm</span></div>` : ''}
+    </div>
+    <ul class="befunde">${bw.befunde.map(b => `<li class="befund">${statusHtml(b.status)}<div>${esc(b.text)}<div class="regel">Regel ${b.regel}</div></div></li>`).join('')}</ul>
+    <h3>Vertikalbewegung ${vorn ? 'Kopf' : 'Kruppe'} (ohne Trend)</h3>
+    <div class="diagramm"><canvas id="dSignal" height="200" role="img" aria-label="Vertikalbewegung über die Zeit mit Tiefpunkten"></canvas><div class="tooltip" id="tipSignal"></div></div>
+    <div class="legende"><span><i style="background:var(--serie1);border-radius:50%"></i>Tiefpunkt, Stütze links</span><span><i style="background:var(--serie2)"></i>Tiefpunkt, Stütze rechts</span></div>
+    <h3>${N[0]} und ${N[1]} je Bewegungszyklus</h3>
+    <div class="diagramm"><canvas id="dZyklen" height="180" role="img" aria-label="Asymmetrie je Bewegungszyklus mit Grenzwertband"></canvas><div class="tooltip" id="tipZyklen"></div></div>
+    <div class="legende"><span><i style="background:var(--text);border-radius:50%"></i>${N[0]}</span><span><i style="border:2px solid var(--text);border-radius:50%;width:8px;height:8px"></i>${N[1]}</span><span><i style="background:var(--aktiv)"></i>Bereich unter dem Grenzwert</span><span class="gedimmt">oben = rechts, unten = links</span></div>
+    <details class="aufklapp"><summary>Werte als Tabelle</summary><div class="tabelle-huelle"><table><thead><tr><th>Zyklus</th><th>Zeit (s)</th><th>Dauer (s)</th><th>${N[0]} (mm)</th><th>${N[1]} (mm)</th><th>Hub (mm)</th>${k.hhd ? '<th>Hüfte R−L (mm)</th>' : ''}</tr></thead><tbody>
+      ${k.zyklen.map((z, i) => `<tr><td>${i + 1}</td><td>${fmt(z.t, 2)}</td><td>${fmt(z.dauer, 2)}</td><td>${vz(z.dmin)}</td><td>${vz(z.dmax)}</td><td>${fmt(z.hub)}</td>${k.hhd ? `<td>${vz(z.hhd)}</td>` : ''}</tr>`).join('')}</tbody></table></div></details>
+    <div class="zeile"><button class="knopf" id="csvMess">Als CSV herunterladen</button><button class="knopf leise halten" id="loescheMess" title="Zum Löschen 1 s halten">Halten zum Löschen</button></div>`;
+  document.querySelectorAll('#gesamtKarte .befunde, #messKarte .befunde, #messKarte .kacheln').forEach(staffeln);
+  zeichneSignal(k); zeichneZyklen(k, vorn ? RW.regeln.find(r => r.id === 'V1').parameter.grenzwert_mm : RW.regeln.find(r => r.id === 'H1').parameter.grenzwert_mm);
+  $('csvMess').onclick = () => { const z = k.zyklen.map((z, i) => [i + 1, z.t, z.dauer, z.dmin, z.dmax, z.hub, z.hhd ?? ''].join(';'));
+    const s = k.signal.t.map((t, i) => [t, k.signal.h[i]].join(';'));
+    herunterladen(`${m.pferd}_${k.bereich}_${m.datum.slice(0, 10)}.csv`, `# ${m.pferd} ${k.bereich} ${m.datum}\nZyklus;t_s;Dauer_s;${N[0]}_mm;${N[1]}_mm;Hub_mm;Huefte_R-L_mm\n${z.join('\n')}\n\nt_s;Hoehe_mm\n${s.join('\n')}\n`.replace(/\./g, ','), 'text/csv'); };
+  $('loescheMess').addEventListener('gehalten', () => { MESS = MESS.filter(x => x.id !== m.id); MESS_AUSWAHL = MESS[0]?.id; speichereMessungen(); zeichneErgebnis(); protokoll('Messung gelöscht'); });
+}
+$('exportAlle').addEventListener('click', () => herunterladen(`gangbild_messungen_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ version: VERSION, messungen: MESS }, null, 1), 'application/json'));
+$('importMess').addEventListener('change', async (e) => { try { const d = JSON.parse(await e.target.files[0].text()); const neu = (d.messungen || []).filter(m => m.k && !MESS.some(x => x.id === m.id)); MESS = [...neu, ...MESS]; speichereMessungen(); zeichneErgebnis(); protokoll(`${neu.length} Messungen importiert`); } catch (err) { protokoll('Import fehlgeschlagen: ' + err.message, 'fehler'); } });
+
+// ---------- Diagramme (Canvas) ----------
+function leinwand(c) { const dpr = window.devicePixelRatio || 1, w = c.clientWidth || 600, h = +c.getAttribute('height'); c.style.height = h + 'px'; c.width = w * dpr; c.height = h * dpr; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return { x, w, h }; }
+function achsen(x, w, h, rd, yMin, yMax, xMin, xMax, xEinheit, yEinheit) {
+  const text = css('--text'); x.font = `12px ${css('--schrift')}`; x.fillStyle = text; x.globalAlpha = 0.74;
+  const sy = (v) => rd.t + (h - rd.t - rd.b) * (1 - (v - yMin) / (yMax - yMin)), sx = (v) => rd.l + (w - rd.l - rd.r) * (v - xMin) / (xMax - xMin);
+  const schritt = (span) => { const r = span / 4, p = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map(m => m * p).find(s => s >= r); };
+  const ys = schritt(yMax - yMin); x.strokeStyle = text; x.textAlign = 'right';
+  for (let v = Math.ceil(yMin / ys) * ys; v <= yMax; v += ys) { const y = sy(v); x.globalAlpha = 0.1; x.beginPath(); x.moveTo(rd.l, y); x.lineTo(w - rd.r, y); x.stroke(); x.globalAlpha = 0.74; x.fillText(fmt(v, 0), rd.l - 6, y + 4); }
+  const xs = schritt(xMax - xMin); x.textAlign = 'center';
+  for (let v = Math.ceil(xMin / xs) * xs; v <= xMax; v += xs) x.fillText(fmt(v, xs < 1 ? 1 : 0), sx(v), h - rd.b + 16);
+  x.textAlign = 'left'; x.fillText(yEinheit, 4, 12); x.textAlign = 'right'; x.fillText(xEinheit, w - rd.r, h - 4); x.globalAlpha = 1;
+  return { sx, sy };
+}
+function tooltip(tip, c, px, py, html) { tip.innerHTML = html; tip.style.opacity = 1; const w = tip.offsetWidth; tip.style.left = Math.min(Math.max(0, px + 12), c.clientWidth - w) + 'px'; tip.style.top = Math.max(0, py - 40) + 'px'; }
+function zeichneSignal(k) {
+  const c = $('dSignal'); if (!c) return; const { x, w, h } = leinwand(c), s = k.signal; if (!s.t.length) return;
+  const rd = { l: 40, r: 10, t: 18, b: 24 }; const hv = s.h.filter(Number.isFinite); const lim = Math.max(10, ...hv.map(Math.abs)) * 1.1;
+  const { sx, sy } = achsen(x, w, h, rd, -lim, lim, s.t[0], s.t[s.t.length - 1], 's', 'mm');
+  x.strokeStyle = css('--text'); x.globalAlpha = 0.85; x.lineWidth = 2; x.lineJoin = 'round'; x.beginPath();
+  s.t.forEach((t, i) => i ? x.lineTo(sx(t), sy(s.h[i])) : x.moveTo(sx(t), sy(s.h[i]))); x.stroke(); x.globalAlpha = 1;
+  const ring = css('--flaeche');
+  for (const m of s.minima) { if (!m.seite) continue; const px = sx(s.t[m.i]), py = sy(s.h[m.i]);
+    x.fillStyle = m.seite === 'L' ? css('--serie1') : css('--serie2'); x.strokeStyle = ring; x.lineWidth = 2; x.beginPath();
+    if (m.seite === 'L') x.arc(px, py, 5, 0, 7); else x.rect(px - 5, py - 5, 10, 10); x.fill(); x.stroke(); }
+  const tip = $('tipSignal');
+  c.onpointermove = (e) => { const r = c.getBoundingClientRect(), px = e.clientX - r.left; let bi = 0, bd = Infinity; s.t.forEach((t, i) => { const d = Math.abs(sx(t) - px); if (d < bd) { bd = d; bi = i; } });
+    tooltip(tip, c, px, e.clientY - r.top, `${fmt(s.t[bi], 2)} s · ${vz(s.h[bi])} mm`); };
+  c.onpointerleave = () => tip.style.opacity = 0;
+}
+function zeichneZyklen(k, g) {
+  const c = $('dZyklen'); if (!c) return; const { x, w, h } = leinwand(c), z = k.zyklen; if (!z.length) return;
+  const rd = { l: 40, r: 10, t: 18, b: 24 }; const lim = Math.max(g * 2, ...z.flatMap(q => [Math.abs(q.dmin), Math.abs(q.dmax)])) * 1.15;
+  const { sx, sy } = achsen(x, w, h, rd, -lim, lim, 0.5, z.length + 0.5, 'Zyklus', 'mm');
+  x.fillStyle = css('--aktiv'); x.fillRect(rd.l, sy(g), w - rd.l - rd.r, sy(-g) - sy(g));
+  x.strokeStyle = css('--text'); x.globalAlpha = 0.5; x.beginPath(); x.moveTo(rd.l, sy(0)); x.lineTo(w - rd.r, sy(0)); x.stroke(); x.globalAlpha = 1;
+  const ring = css('--flaeche'), t = css('--text');
+  z.forEach((q, i) => { const px = sx(i + 1);
+    x.fillStyle = t; x.strokeStyle = ring; x.lineWidth = 2; x.beginPath(); x.arc(px - 5, sy(q.dmin), 5, 0, 7); x.fill(); x.stroke();
+    x.strokeStyle = t; x.beginPath(); x.arc(px + 5, sy(q.dmax), 4.5, 0, 7); x.stroke(); });
+  const tip = $('tipZyklen');
+  c.onpointermove = (e) => { const r = c.getBoundingClientRect(), px = e.clientX - r.left; const i = Math.min(z.length - 1, Math.max(0, Math.round((px - rd.l) / (w - rd.l - rd.r) * z.length - 0.5)));
+    tooltip(tip, c, px, e.clientY - r.top, `Zyklus ${i + 1}: min ${vz(z[i].dmin)} mm · max ${vz(z[i].dmax)} mm`); };
+  c.onpointerleave = () => tip.style.opacity = 0;
+}
+
+// ============================================================
+// REGELWERK-ANSICHT
+// ============================================================
+const PARAM_NAMEN = { min: 'Minimum', kopf_mm_px: 'Kopf', becken_mm_px: 'Becken', min_s: 'Minimum', max_s: 'Maximum', min_quote: 'Mindestanteil', faktor: 'Faktor', grenzwert_mm: 'Grenzwert', hoehen_anteil: 'Höhenanteil', haltezeit_s: 'Haltezeit', ueberdeckung: 'Überdeckung', max_min: 'Maximum', anzahl: 'Anzahl', fenster_min: 'Zeitfenster', bewegung: 'Bewegung', dauer_s: 'Dauer', max_h: 'Maximum', min_min: 'Minimum', pause_min: 'Pause' };
+function zeichneRegeln() {
+  const gruppen = [...new Set(RW.regeln.map(r => r.gruppe))];
+  const fuelle = (txt, p) => esc(txt).replace(/\{(\w+)\}/g, (_, k) => `<strong>${fmt(p[k], Number.isInteger(p[k]) ? 0 : 2)}</strong>`);
+  $('regelListe').innerHTML = gruppen.map(g => `<h2 style="margin-top:8px">${esc(g)}</h2>` + RW.regeln.filter(r => r.gruppe === g).map(r => `
+    <div class="karte regel-karte"><div class="regel-kopf"><span class="regel-id">${r.id}</span><h3>${esc(r.titel)}</h3><span class="marke">${r.art}</span></div>
+      <p>Wenn ${fuelle(r.wenn, r.parameter)}, dann ${fuelle(r.dann, r.parameter)}</p>
+      ${Object.keys(r.parameter).length ? `<div class="raster">${Object.entries(r.parameter).map(([k, v]) => `<label class="feld">${PARAM_NAMEN[k] || k} <small>(${esc(r.einheit[k] || '')})</small><input type="number" step="any" data-regel="${r.id}" data-param="${k}" value="${v}"></label>`).join('')}</div>` : ''}
+      <p class="klein gedimmt">Begründung: ${esc(r.begruendung)}</p>
+      ${r.quelle ? `<p class="klein">Quelle: <a href="${esc(r.quelle.url)}" target="_blank" rel="noopener">${esc(r.quelle.text)}</a></p>` : '<p class="klein gedimmt">Quelle: eigene Festlegung dieser App (noch nicht validiert)</p>'}
+    </div>`).join('')).join('');
+}
+$('regelnSpeichern').addEventListener('click', () => {
+  document.querySelectorAll('#regelListe input[data-regel]').forEach(i => { const v = parseFloat(i.value); if (Number.isFinite(v)) RW.regeln.find(r => r.id === i.dataset.regel).parameter[i.dataset.param] = v; });
+  speicher.schreib('regelwerk', RW); BOX.logik?.setRegeln(RW); aktualisiereMessListe(); zeichneRegeln(); protokoll('Regelwerk gespeichert');
+});
+$('regelnZurueck').addEventListener('gehalten', () => { speicher.schreib('regelwerk', null); RW = ladeRegelwerk(); BOX.logik?.setRegeln(RW); zeichneRegeln(); aktualisiereMessListe(); protokoll('Regelwerk auf Standard zurückgesetzt'); });
+$('regelnExport').addEventListener('click', () => herunterladen('gangbild_regelwerk.json', JSON.stringify(RW, null, 2), 'application/json'));
+$('regelnImport').addEventListener('change', async (e) => { try { const d = JSON.parse(await e.target.files[0].text()); speicher.schreib('regelwerk', d); RW = ladeRegelwerk(); BOX.logik?.setRegeln(RW); zeichneRegeln(); protokoll('Regelwerk importiert'); } catch (err) { protokoll('Import fehlgeschlagen: ' + err.message, 'fehler'); } });
+
+// ============================================================
+// BOX LIVE
+// ============================================================
+const BOX = { laeuft: false, modell: null, stream: null, logik: null, kalibBis: 0, zoneModus: false, letztesBild: 0, aufnahme: null, vorher: null, letzteMessung: null };
+const lv = $('liveVideo');
+const bew = document.createElement('canvas'); bew.width = 160; bew.height = 90; const bctx = bew.getContext('2d', { willReadFrequently: true });
+const KALIB_KEY = 'box.kalibrierung';
+const ZUSTAND_NAME = { stehen: 'Stehen', liegen: 'Liegen', fressen: 'Fressen', unsichtbar: 'Nicht im Bild' };
+
+// IndexedDB für Clips und Standbilder
+const DB = {
+  db: null,
+  async oeffne() { if (this.db) return this.db; this.db = await new Promise((res, rej) => { const r = indexedDB.open('gangbild', 1); r.onupgradeneeded = () => { for (const s of ['clips', 'bilder']) { const st = r.result.createObjectStore(s, { keyPath: 'id', autoIncrement: true }); st.createIndex('tag', 'tag'); } }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); return this.db; },
+  async tx(store, mode, fn) { const db = await this.oeffne(); return new Promise((res, rej) => { const t = db.transaction(store, mode), s = t.objectStore(store); const r = fn(s); t.oncomplete = () => res(r?.result); t.onerror = () => rej(t.error); }); },
+  put(store, obj) { return this.tx(store, 'readwrite', s => s.add(obj)); },
+  async tag(store, tag) { const db = await this.oeffne(); return new Promise((res) => { const r = db.transaction(store).objectStore(store).index('tag').getAll(tag); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); }); },
+  del(store, id) { return this.tx(store, 'readwrite', s => s.delete(id)); },
+  async begrenze(store, max) { const db = await this.oeffne(); const keys = await new Promise(res => { const r = db.transaction(store).objectStore(store).getAllKeys(); r.onsuccess = () => res(r.result); }); for (const k of keys.slice(0, Math.max(0, keys.length - max))) await this.del(store, k); }
+};
+
+// Verlauf (Segmente, Ereignisse) über Sitzungen hinweg
+let VERLAUF = speicher.lies('box.verlauf', { segmente: [], ereignisse: [] });
+let VERLAUF_BASIS = null;
+function sichereVerlauf() {
+  if (!BOX.logik) return;
+  const grenze = Date.now() - 14 * 86400000;
+  VERLAUF = { segmente: [...VERLAUF_BASIS.segmente, ...BOX.logik.segmente].filter(s => s.ende > grenze), ereignisse: [...VERLAUF_BASIS.ereignisse, ...BOX.logik.ereignisse].filter(e => e.t > grenze) };
+  speicher.schreib('box.verlauf', VERLAUF);
+}
+
+async function kamerasAuflisten() {
+  try { const d = await navigator.mediaDevices.enumerateDevices(); const sel = $('kameraWahl'), alt = sel.value;
+    sel.innerHTML = '<option value="">Standardkamera</option>' + d.filter(x => x.kind === 'videoinput').map((x, i) => `<option value="${x.deviceId}">${esc(x.label || 'Kamera ' + (i + 1))}</option>`).join(''); sel.value = alt; } catch { }
+}
+async function ladeModell() {
+  if (BOX.modell) return BOX.modell;
+  if (window.__detektorOverride) { BOX.modell = { detect: window.__detektorOverride }; $('modellStatus').textContent = 'Testdetektor aktiv'; return BOX.modell; }
+  $('modellStatus').textContent = 'KI-Modell wird geladen …'; $('liveFlaeche').classList.add('skelett');
+  const lade = (src) => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Laden fehlgeschlagen: ' + src)); document.head.append(s); });
+  await lade('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+  await lade('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+  const base = document.querySelector('input[name="modell"]:checked').value;
+  try { BOX.modell = await cocoSsd.load({ base }); } finally { $('liveFlaeche').classList.remove('skelett'); }
+  $('modellStatus').textContent = `KI-Modell bereit (${base === 'mobilenet_v2' ? 'genau' : 'schnell'})`; protokoll('KI-Modell geladen: COCO-SSD ' + base);
+  return BOX.modell;
+}
+const TIERE = { horse: 1, cow: 0.8, sheep: 0.7, dog: 0.6, bear: 0.6, elephant: 0.5, zebra: 0.8, giraffe: 0.4, cat: 0.4 };
+function waehlePferd(pred, vw, vh) {
+  let best = null, bs = 0;
+  for (const p of pred) { const g = TIERE[p.class]; if (!g || p.score < 0.3) continue; const s = p.score * g; if (s > bs) { bs = s; best = p; } }
+  if (!best) return null; const [x, y, w, h] = best.bbox; return { x: x / vw, y: y / vh, w: w / vw, h: h / vh, klasse: best.class, score: best.score };
+}
+function bewegung(box, zone) {
+  bctx.drawImage(lv, 0, 0, bew.width, bew.height); const d = bctx.getImageData(0, 0, bew.width, bew.height).data;
+  const g = new Uint8Array(bew.width * bew.height); for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10;
+  const vorher = BOX.vorher; BOX.vorher = g; if (!vorher) return { b: 0, z: 0 };
+  const anteil = (r) => { if (!r) return 0; const x0 = Math.max(0, Math.floor(r.x * bew.width)), x1 = Math.min(bew.width, Math.ceil((r.x + r.w) * bew.width)), y0 = Math.max(0, Math.floor(r.y * bew.height)), y1 = Math.min(bew.height, Math.ceil((r.y + r.h) * bew.height));
+    let n = 0, m = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * bew.width + x; n++; if (Math.abs(g[i] - vorher[i]) > 20) m++; } return n ? m / n : 0; };
+  return { b: anteil(box), z: zone ? anteil({ x: zone[0], y: zone[1], w: zone[2] - zone[0], h: zone[3] - zone[1] }) : 0 };
+}
+
+$('boxStart').addEventListener('click', starteBox);
+$('boxStopp').addEventListener('click', stoppeBox);
+async function starteBox() {
+  try {
+    $('boxStart').disabled = true; $('boxInfo').textContent = 'Kamera wird gestartet …';
+    BOX.audio = BOX.audio || new (window.AudioContext || window.webkitAudioContext)(); BOX.audio.resume();
+    const id = $('kameraWahl').value;
+    BOX.stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: id ? { exact: id } : undefined, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    lv.srcObject = BOX.stream; await lv.play(); lv.hidden = false; $('liveLeer').hidden = true; kamerasAuflisten();
+    await ladeModell();
+    BOX.logik = new BoxLogik(RW, speicher.lies(KALIB_KEY, { proben: [], zone: null }));
+    VERLAUF_BASIS = JSON.parse(JSON.stringify(VERLAUF));
+    BOX.laeuft = true; BOX.letztesBild = 0; BOX.vorher = null;
+    $('boxStopp').disabled = false; ['kalibStart', 'zoneZeichnen', 'zoneLoeschen'].forEach(k => $(k).disabled = false); $('zaehlerLive').hidden = false;
+    $('boxInfo').textContent = `${lv.videoWidth}×${lv.videoHeight}`; aktualisiereKalibInfo();
+    try { BOX.wake = await navigator.wakeLock?.request('screen'); } catch { }
+    protokoll('Box-Überwachung gestartet'); boxTakt();
+  } catch (err) { $('boxStart').disabled = false; $('boxInfo').textContent = err.message; protokoll('Box live: ' + err.message, 'fehler'); stoppeBox(true); }
+}
+function stoppeBox(still) {
+  BOX.laeuft = false; clearTimeout(BOX.timer); sichereVerlauf();
+  BOX.stream?.getTracks().forEach(t => t.stop()); BOX.stream = null; lv.hidden = true; $('liveLeer').hidden = false;
+  $('boxStart').disabled = false; $('boxStopp').disabled = true; $('zaehlerLive').hidden = true; ['kalibStart', 'zoneZeichnen', 'zoneLoeschen'].forEach(k => $(k).disabled = true);
+  setzeZustandChip('aus'); BOX.wake?.release?.(); if (still !== true) protokoll('Box-Überwachung gestoppt');
+}
+document.addEventListener('visibilitychange', async () => { if (BOX.laeuft && document.visibilityState === 'visible') { try { BOX.wake = await navigator.wakeLock?.request('screen'); } catch { } } });
+
+async function boxTakt() {
+  if (!BOX.laeuft) return; const t0 = performance.now();
+  try {
+    const vw = lv.videoWidth, vh = lv.videoHeight;
+    const pred = await BOX.modell.detect(lv, 10, 0.25);
+    const box = waehlePferd(pred, vw, vh), zone = BOX.logik.kalib.zone;
+    const bw = bewegung(box, zone);
+    const jetzt = Date.now();
+    if (BOX.kalibBis > jetzt && box) BOX.logik.kalibrierProbe(box);
+    if (BOX.kalibBis && BOX.kalibBis <= jetzt) { BOX.kalibBis = 0; speicher.schreib(KALIB_KEY, BOX.logik.kalib); aktualisiereKalibInfo(); protokoll(`Kalibrierung gespeichert (${BOX.logik.kalib.proben.length} Proben)`); }
+    const r = BOX.logik.takt(jetzt, { box, bewegung: bw.b, bewegungZone: bw.z });
+    BOX.letzteMessung = { box, r, bw };
+    $('kalibStart').textContent = BOX.kalibBis > jetzt ? `Kalibriert … ${Math.ceil((BOX.kalibBis - jetzt) / 1000)} s` : 'Stehhöhe kalibrieren (30 s)';
+    setzeZustandChip(r.zustand, r.seit);
+    $('liveWerte').textContent = box ? `Höhe ${Number.isFinite(r.anteil) ? Math.round(r.anteil * 100) + ' %' : '–'} · Bewegung ${Math.round(bw.b * 100)} % · ${box.klasse} ${Math.round(box.score * 100)} %` : 'kein Pferd erkannt';
+    zeichneLive(box, r);
+    for (const e of r.neueEreignisse) { protokoll(e.text); if ($('optClips').checked) nimmClipAuf(e.typ); }
+    for (const a of r.alarme) loeseAlarmAus(a);
+    if ($('optBilder').checked && jetzt - BOX.letztesBild >= +$('bildAbstand').value * 60000) { BOX.letztesBild = jetzt; sichereStandbild('regelmäßig'); }
+    if (jetzt - (BOX.letztesSichern || 0) > 10000) { BOX.letztesSichern = jetzt; sichereVerlauf(); }
+  } catch (err) { protokoll('Auswertung Box: ' + err.message, 'fehler'); }
+  const intervall = 1000 / Math.max(0.5, +$('takt').value || 2);
+  BOX.timer = setTimeout(boxTakt, Math.max(0, intervall - (performance.now() - t0)));
+}
+function setzeZustandChip(z, seit) {
+  const c = $('zustandChip'); c.className = 'zustand-chip z-' + z;
+  $('zustandText').textContent = z === 'aus' ? 'Aus' : `${ZUSTAND_NAME[z]}${seit ? ' · seit ' + Math.max(0, Math.round((Date.now() - seit) / 60000)) + ' min' : ''}`;
+}
+function zeichneLive(box, r) {
+  const c = $('liveUeber'), dpr = window.devicePixelRatio || 1, w = lv.clientWidth, h = lv.clientHeight;
+  c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.left = lv.offsetLeft + 'px'; c.style.top = lv.offsetTop + 'px';
+  c.width = w * dpr; c.height = h * dpr; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const zone = BOX.zoneEntwurf || BOX.logik?.kalib.zone;
+  if (zone) { x.setLineDash([6, 4]); x.strokeStyle = css('--zone'); x.lineWidth = 2; x.strokeRect(zone[0] * w, zone[1] * h, (zone[2] - zone[0]) * w, (zone[3] - zone[1]) * h); x.setLineDash([]);
+    x.font = `600 13px ${css('--schrift')}`; x.fillStyle = css('--overlay-grund'); x.fillRect(zone[0] * w, zone[1] * h - 20, 86, 20); x.fillStyle = css('--overlay-text'); x.fillText('Futterzone', zone[0] * w + 6, zone[1] * h - 6); }
+  if (box) { x.strokeStyle = css('--markierung'); x.lineWidth = 3; x.strokeRect(box.x * w, box.y * h, box.w * w, box.h * h);
+    const txt = ZUSTAND_NAME[r?.roh] || ''; x.font = `600 14px ${css('--schrift')}`; const tw = x.measureText(txt).width + 14;
+    x.fillStyle = css('--overlay-grund'); x.fillRect(box.x * w, Math.max(0, box.y * h - 24), tw, 24); x.fillStyle = css('--overlay-text'); x.fillText(txt, box.x * w + 7, Math.max(0, box.y * h - 24) + 17); }
+  if (BOX.kalibBis > Date.now()) { x.fillStyle = css('--overlay-grund'); x.fillRect(8, 8, 220, 28); x.fillStyle = css('--zone'); x.font = `600 13px ${css('--schrift')}`; x.fillText(`Kalibrierung … ${Math.ceil((BOX.kalibBis - Date.now()) / 1000)} s`, 16, 27); }
+}
+function aktualisiereKalibInfo() {
+  const k = BOX.logik?.kalib || speicher.lies(KALIB_KEY, { proben: [] });
+  $('kalibInfo').textContent = `${k.proben.length >= 10 ? 'Stehhöhe kalibriert (' + k.proben.length + ' Proben)' : 'Stehhöhe nicht kalibriert'}${k.zone ? ' · Futterzone gesetzt' : ' · keine Futterzone'}`;
+}
+$('kalibStart').addEventListener('click', () => { BOX.kalibBis = Date.now() + 30000; protokoll('Kalibrierung läuft 30 s – Pferd sollte stehen und sich in der Box bewegen'); });
+$('zoneLoeschen').addEventListener('gehalten', () => { if (!BOX.logik) return; BOX.logik.kalib.zone = null; speicher.schreib(KALIB_KEY, BOX.logik.kalib); aktualisiereKalibInfo(); protokoll('Futterzone gelöscht'); });
+$('zoneZeichnen').addEventListener('click', () => { BOX.zoneModus = !BOX.zoneModus; $('zoneZeichnen').setAttribute('aria-pressed', String(BOX.zoneModus)); $('zoneZeichnen').textContent = BOX.zoneModus ? 'Rechteck aufziehen …' : 'Futterzone einzeichnen'; });
+(() => {
+  const c = $('liveUeber'); let start = null;
+  const pos = (e) => { const r = c.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
+  c.addEventListener('pointerdown', (e) => { if (!BOX.zoneModus) return; start = pos(e); c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', (e) => { if (!start) return; const p = pos(e); BOX.zoneEntwurf = [Math.min(start[0], p[0]), Math.min(start[1], p[1]), Math.max(start[0], p[0]), Math.max(start[1], p[1])]; zeichneLive(BOX.letzteMessung?.box, BOX.letzteMessung?.r); });
+  c.addEventListener('pointerup', () => { if (!start) return; start = null; const z = BOX.zoneEntwurf; BOX.zoneEntwurf = null;
+    if (z && (z[2] - z[0]) > 0.02 && (z[3] - z[1]) > 0.02 && BOX.logik) { BOX.logik.kalib.zone = z; speicher.schreib(KALIB_KEY, BOX.logik.kalib); protokoll('Futterzone gespeichert'); }
+    BOX.zoneModus = false; $('zoneZeichnen').setAttribute('aria-pressed', 'false'); $('zoneZeichnen').textContent = 'Futterzone einzeichnen'; aktualisiereKalibInfo(); });
+})();
+
+// ---------- Alarme ----------
+function piep() {
+  if (!$('optTon').checked || !BOX.audio) return; const a = BOX.audio;
+  [0, 0.35, 0.7].forEach(dt => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination);
+    const t = a.currentTime + dt; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); o.start(t); o.stop(t + 0.3); });
+}
+async function loeseAlarmAus(a) {
+  protokoll(`${a.stufe === 'alarm' ? 'ALARM' : 'Hinweis'} (${a.regel}): ${a.titel} – ${a.text}`, a.stufe === 'alarm' ? 'fehler' : 'info');
+  $('alarmTitel').textContent = a.titel + ':'; $('alarmText').textContent = a.text; $('alarmband').dataset.aktiv = 'true';
+  $('alarmband').querySelector('.status').className = 'status ' + (a.stufe === 'alarm' ? 'krit' : 'warn'); $('alarmband').querySelector('.status').lastChild.textContent = a.stufe === 'alarm' ? 'Alarm' : 'Hinweis';
+  piep();
+  if ($('optMitteilung').checked && 'Notification' in window && Notification.permission === 'granted') { try { new Notification('Gangbild: ' + a.titel, { body: a.text, tag: a.regel }); } catch { } }
+  if ($('optHandy').checked) sendeHandy(a.titel, a.text).catch(err => protokoll('Handy-Mitteilung fehlgeschlagen: ' + err.message, 'fehler'));
+  if ($('optClips').checked) nimmClipAuf('alarm-' + a.regel);
+  sichereStandbild('alarm-' + a.regel);
+}
+$('alarmQuittieren').addEventListener('click', () => $('alarmband').dataset.aktiv = 'false');
+$('optMitteilung').addEventListener('change', async (e) => { if (e.target.checked && 'Notification' in window && Notification.permission !== 'granted') { const p = await Notification.requestPermission(); if (p !== 'granted') { e.target.checked = false; protokoll('Browser-Mitteilungen wurden nicht erlaubt', 'fehler'); } } speichereOptionen(); });
+function ntfyUrl(extra) { const s = $('ntfyServer').value.replace(/\/+$/, ''), t = $('ntfyThema').value.trim(); if (!t) throw new Error('Kein ntfy-Thema eingetragen'); const q = new URLSearchParams(extra); if ($('ntfyMail').value.trim()) q.set('email', $('ntfyMail').value.trim()); return `${s}/${encodeURIComponent(t)}?${q}`; }
+async function sendeHandy(titel, text) {
+  let bild = null; if ($('ntfyBild').checked && BOX.stream) bild = await standbildBlob();
+  const r = bild ? await fetch(ntfyUrl({ title: 'Gangbild: ' + titel, message: text, priority: 'high', tags: 'horse', filename: 'box.jpg' }), { method: 'PUT', body: bild })
+    : await fetch(ntfyUrl({ title: 'Gangbild: ' + titel, priority: 'high', tags: 'horse' }), { method: 'POST', body: text });
+  if (!r.ok) throw new Error('Server antwortet ' + r.status); protokoll('Handy-Mitteilung gesendet');
+}
+$('ntfyTest').addEventListener('click', async () => { const k = $('ntfyTest'); k.textContent = 'Wird gesendet …';
+  try { await sendeHandy('Test', 'Wenn du das liest, kommen Alarme auf dem Handy an.'); k.textContent = 'Gesendet ✓'; }
+  catch (err) { k.textContent = 'Fehlgeschlagen'; protokoll('Testnachricht fehlgeschlagen: ' + err.message, 'fehler'); }
+  setTimeout(() => k.textContent = 'Testnachricht senden', 3000); });
+const OPTIONEN = ['optTon', 'optMitteilung', 'optHandy', 'optClips', 'optBilder', 'clipDauer', 'bildAbstand', 'ntfyServer', 'ntfyThema', 'ntfyMail', 'ntfyBild', 'takt'];
+function speichereOptionen() { speicher.schreib('box.optionen', Object.fromEntries(OPTIONEN.map(k => [k, $(k).type === 'checkbox' ? $(k).checked : $(k).value]))); }
+(() => { const o = speicher.lies('box.optionen', {}); for (const k of OPTIONEN) if (k in o) { if ($(k).type === 'checkbox') $(k).checked = o[k]; else $(k).value = o[k]; }
+  if (!$('ntfyThema').value) $('ntfyThema').value = 'gangbild-' + Math.random().toString(36).slice(2, 10);
+  OPTIONEN.forEach(k => $(k).addEventListener('change', speichereOptionen)); speichereOptionen(); })();
+
+// ---------- Aufzeichnung ----------
+function standbildBlob() { const c = document.createElement('canvas'); c.width = lv.videoWidth; c.height = lv.videoHeight; c.getContext('2d').drawImage(lv, 0, 0); return new Promise(r => c.toBlob(r, 'image/jpeg', 0.75)); }
+async function sichereStandbild(anlass) { if (!BOX.stream) return; try { const b = await standbildBlob(); const t = Date.now(); await DB.put('bilder', { tag: tagSchluessel(t), t, anlass, blob: b }); DB.begrenze('bilder', 600); } catch (err) { protokoll('Standbild: ' + err.message, 'fehler'); } }
+function nimmClipAuf(anlass) {
+  if (!BOX.stream || BOX.aufnahme || !window.MediaRecorder) return;
+  const typ = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t)); if (!typ) return;
+  const teile = [], rec = new MediaRecorder(BOX.stream, { mimeType: typ, videoBitsPerSecond: 2_500_000 }), t = Date.now();
+  BOX.aufnahme = rec; rec.ondataavailable = (e) => e.data.size && teile.push(e.data);
+  rec.onstop = async () => { BOX.aufnahme = null; const blob = new Blob(teile, { type: typ }); try { await DB.put('clips', { tag: tagSchluessel(t), t, anlass, typ, blob }); DB.begrenze('clips', 150); protokoll(`Clip gespeichert (${anlass})`); } catch (err) { protokoll('Clip: ' + err.message, 'fehler'); } };
+  rec.start(1000); setTimeout(() => rec.state !== 'inactive' && rec.stop(), (+$('clipDauer').value || 20) * 1000);
+}
+
+// ============================================================
+// ZEITSTRAHL
+// ============================================================
+const Z_FARBE = { stehen: '--serie1', liegen: '--serie2', fressen: '--serie3', unsichtbar: '--neutral' };
+function aktuelleSegmente() { if (BOX.laeuft) sichereVerlauf(); return VERLAUF; }
+async function zeichneVerlauf() {
+  const v = aktuelleSegmente();
+  const tage = [...new Set([...v.segmente.map(s => tagSchluessel(s.start)), tagSchluessel(Date.now())])].sort().reverse();
+  const sel = $('tagWahl'), alt = sel.value; sel.innerHTML = tage.map(t => `<option value="${t}">${new Date(t + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}</option>`).join('');
+  sel.value = tage.includes(alt) ? alt : tage[0]; const tag = sel.value;
+  const von = new Date(tag + 'T00:00').getTime(), bis = von + 86400000;
+  const seg = v.segmente.filter(s => s.ende > von && s.start < bis), ev = v.ereignisse.filter(e => e.t >= von && e.t < bis);
+  const dauer = (z) => seg.filter(s => s.z === z).reduce((a, s) => a + Math.min(s.ende, bis) - Math.max(s.start, von), 0) / 60000;
+  const ueberwacht = seg.reduce((a, s) => a + Math.min(s.ende, bis) - Math.max(s.start, von), 0) / 60000;
+  const liegeSeg = seg.filter(s => s.z === 'liegen'), laengste = liegeSeg.reduce((m, s) => Math.max(m, s.ende - s.start), 0) / 60000;
+  const hm = (min) => min >= 60 ? `${Math.floor(min / 60)} h ${Math.round(min % 60)} min` : `${Math.round(min)} min`;
+  $('tagKacheln').innerHTML = [['Überwacht', hm(ueberwacht)], ['Liegen', hm(dauer('liegen'))], ['Stehen', hm(dauer('stehen'))], ['Fressen', hm(dauer('fressen'))], ['Hingelegt', ev.filter(e => e.typ === 'hinlegen').length + '×'], ['Längste Liegephase', hm(laengste)], ['Alarme', ev.filter(e => e.typ === 'alarm').length + '']]
+    .map(([n, w]) => `<div class="kachel"><span class="name">${n}</span><span class="wert">${w}</span></div>`).join('');
+  staffeln($('tagKacheln'));
+  $('zsLegende').innerHTML = Object.entries(Z_FARBE).map(([z, f]) => `<span><i style="background:var(${f})"></i>${ZUSTAND_NAME[z]}</span>`).join('') + '<span>▼ Hinlegen</span><span>◆ Unruhe</span><span>● Alarm</span>';
+  const c = $('zeitstrahl'), { x, w, h } = leinwand(c), rd = { l: 10, r: 10 }, sx = (t) => rd.l + (w - rd.l - rd.r) * (t - von) / 86400000;
+  const text = css('--text'); x.font = `12px ${css('--schrift')}`; x.fillStyle = css('--flaeche-tief'); x.fillRect(rd.l, 40, w - rd.l - rd.r, 40);
+  for (const s of seg) { x.fillStyle = css(Z_FARBE[s.z]); const a = sx(Math.max(s.start, von)), b = sx(Math.min(s.ende, bis)); x.fillRect(a, 40, Math.max(1, b - a - (b - a > 4 ? 2 : 0)), 40); }
+  x.fillStyle = text; x.globalAlpha = 0.74; x.textAlign = 'center';
+  for (let hh = 0; hh <= 24; hh += 3) { const px = sx(von + hh * 3600000); x.fillText(String(hh).padStart(2, '0') + ':00', Math.min(w - 22, Math.max(22, px)), 100); x.globalAlpha = 0.15; x.fillRect(px, 36, 1, 48); x.globalAlpha = 0.74; }
+  x.globalAlpha = 1;
+  for (const e of ev) { const px = sx(e.t); x.fillStyle = e.typ === 'alarm' ? css('--krit') : text; x.beginPath();
+    if (e.typ === 'hinlegen') { x.moveTo(px - 5, 20); x.lineTo(px + 5, 20); x.lineTo(px, 30); } else if (e.typ === 'unruhe') { x.moveTo(px, 18); x.lineTo(px + 5, 24); x.lineTo(px, 30); x.lineTo(px - 5, 24); } else if (e.typ === 'alarm') x.arc(px, 12, 5, 0, 7); else continue; x.fill(); }
+  const tip = $('zsTip');
+  c.onpointermove = (e) => { const r = c.getBoundingClientRect(), px = e.clientX - r.left, t = von + (px - rd.l) / (w - rd.l - rd.r) * 86400000; const s = seg.find(q => q.start <= t && q.ende >= t);
+    tooltip(tip, c, px, e.clientY - r.top, s ? `${ZUSTAND_NAME[s.z]} · ${uhr(s.start)}–${uhr(s.ende)} (${hm((s.ende - s.start) / 60000)})` : `${uhr(t)} · keine Überwachung`); };
+  c.onpointerleave = () => tip.style.opacity = 0;
+  $('ereignisTabelle').innerHTML = `<thead><tr><th>Zeit</th><th>Art</th><th>Text</th></tr></thead><tbody>${ev.map(e => `<tr><td>${uhr(e.t)}</td><td>${e.typ}</td><td style="text-align:left">${esc(e.text)}</td></tr>`).join('') || '<tr><td colspan="3">keine Ereignisse</td></tr>'}</tbody>`;
+  $('tagExport').onclick = () => herunterladen(`gangbild_box_${tag}.csv`, 'Zustand;Start;Ende;Dauer_min\n' + seg.map(s => [ZUSTAND_NAME[s.z], new Date(s.start).toLocaleString('de-DE'), new Date(s.ende).toLocaleString('de-DE'), ((s.ende - s.start) / 60000).toFixed(1).replace('.', ',')].join(';')).join('\n') + '\n\nZeit;Ereignis;Text\n' + ev.map(e => [new Date(e.t).toLocaleString('de-DE'), e.typ, e.text].join(';')).join('\n'), 'text/csv');
+  $('tagLoeschen').ongehalten = null; $('tagLoeschen').onclick = null; BOX.tagLoeschenTag = tag; $('tagLoeschen').__aktion = () => { VERLAUF.segmente = VERLAUF.segmente.filter(s => tagSchluessel(s.start) !== tag); VERLAUF.ereignisse = VERLAUF.ereignisse.filter(e => tagSchluessel(e.t) !== tag); if (VERLAUF_BASIS) VERLAUF_BASIS = JSON.parse(JSON.stringify(VERLAUF)); speicher.schreib('box.verlauf', VERLAUF); zeichneVerlauf(); };
+  // Galerien
+  try {
+    const [clips, bilder] = await Promise.all([DB.tag('clips', tag), DB.tag('bilder', tag)]);
+    const alteUrls = [...document.querySelectorAll('#clipGalerie video, #bildGalerie img')].map(el => el.src);
+    $('clipInfo').textContent = `${clips.length} Clips`; $('bildInfo').textContent = `${bilder.length} Bilder`;
+    $('clipGalerie').innerHTML = clips.reverse().map(c => `<figure><video src="${URL.createObjectURL(c.blob)}" controls preload="metadata"></video><figcaption>${uhr(c.t)} · ${esc(c.anlass)} <button class="knopf leise" data-dl="${c.id}">Laden</button></figcaption></figure>`).join('') || '<p class="gedimmt klein">keine Clips an diesem Tag</p>';
+    $('bildGalerie').innerHTML = bilder.reverse().slice(0, 300).map(b => `<figure><img src="${URL.createObjectURL(b.blob)}" alt="Standbild ${uhr(b.t)}" loading="lazy"><figcaption>${uhr(b.t)} · ${esc(b.anlass)}</figcaption></figure>`).join('') || '<p class="gedimmt klein">keine Standbilder an diesem Tag</p>';
+    setTimeout(() => alteUrls.forEach(u => URL.revokeObjectURL(u)), 1000);
+    $('clipGalerie').querySelectorAll('[data-dl]').forEach(btn => btn.onclick = () => { const c = clips.find(q => q.id === +btn.dataset.dl); herunterladen(`box_${tag}_${uhr(c.t).replace(':', '-')}.${c.typ.includes('mp4') ? 'mp4' : 'webm'}`, c.blob); });
+  } catch (err) { protokoll('Galerie: ' + err.message, 'fehler'); }
+}
+$('tagWahl').addEventListener('change', zeichneVerlauf);
+
+// ---------- R21: Halten-Knöpfe (Maus, Touch, Tastatur) ----------
+(() => {
+  let ziel = null, timer = null;
+  const stopp = () => { clearTimeout(timer); if (ziel) ziel.dataset.haelt = 'false'; ziel = null; };
+  const start = (k) => { stopp(); ziel = k; k.dataset.haelt = 'true'; timer = setTimeout(() => { const z = ziel; stopp(); z.dispatchEvent(new CustomEvent('gehalten')); z.__aktion?.(); }, 1000); };
+  document.addEventListener('pointerdown', (e) => { const k = e.target.closest('.knopf.halten'); if (k && !k.disabled) start(k); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, stopp, true));
+  document.addEventListener('keydown', (e) => { const k = e.target.closest?.('.knopf.halten'); if (k && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); start(k); } });
+  document.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') stopp(); });
+})();
+// ---------- Segmented Control mit gleitendem Indikator ----------
+function setzeIndikatoren() {
+  document.querySelectorAll('.segmente').forEach(seg => {
+    let ind = seg.querySelector('.indikator'); if (!ind) { ind = document.createElement('span'); ind.className = 'indikator'; seg.prepend(ind); seg.addEventListener('change', setzeIndikatoren); }
+    const l = seg.querySelector('input:checked')?.closest('label'); if (!l || !l.offsetWidth) return;
+    ind.style.width = l.offsetWidth + 'px'; ind.style.height = l.offsetHeight + 'px'; ind.style.transform = `translate(${l.offsetLeft}px, ${l.offsetTop}px)`;
+  });
+}
+const _zeige = zeige; zeige = (z) => { _zeige(z); requestAnimationFrame(setzeIndikatoren); };
+window.addEventListener('resize', () => requestAnimationFrame(setzeIndikatoren));
+initOberflaeche();
+requestAnimationFrame(setzeIndikatoren);
+window.App = { G, BOX, Gang, zeige, werteAus, MESS: () => MESS, VERSION, setzeTheme };
+
+</script>
+</body>
+</html>

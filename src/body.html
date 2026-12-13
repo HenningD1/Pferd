@@ -1,0 +1,211 @@
+<div class="buehne" aria-hidden="true"><span class="licht l1"></span><span class="licht l2"></span></div>
+
+<aside class="leiste glas" id="leiste" data-offen="true" aria-label="Seitenleiste">
+  <div class="leiste-kopf">
+    <button class="eintrag" id="menueKnopf" aria-expanded="true" aria-controls="leiste" title="Seitenleiste ein-/ausklappen">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="label">Gangbild</span>
+    </button>
+  </div>
+  <hr>
+  <nav aria-label="Hauptnavigation">
+    <ul>
+      <li><button class="eintrag" data-ziel="gang" aria-current="page" title="Ganganalyse"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span class="label">Ganganalyse</span></button></li>
+      <li><button class="eintrag" data-ziel="ergebnis" title="Ergebnisse"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="label">Ergebnisse</span><span class="zaehler" id="zaehlerMess">0</span></button></li>
+      <li><button class="eintrag" data-ziel="box" title="Box live"><svg viewBox="0 0 24 24"><path d="M3 10 12 4l9 6v10H3z"/><circle cx="12" cy="14" r="3"/></svg><span class="label">Box live</span><span class="zaehler" id="zaehlerLive" hidden>●</span></button></li>
+      <li><button class="eintrag" data-ziel="verlauf" title="Zeitstrahl"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="label">Zeitstrahl</span></button></li>
+      <li><button class="eintrag" data-ziel="regeln" title="Regelwerk"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg><span class="label">Regelwerk</span></button></li>
+      <li><button class="eintrag" data-ziel="anleitung" title="Anleitung"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"/></svg><span class="label">Anleitung</span></button></li>
+      <li><button class="eintrag" id="protokollKnopf" aria-expanded="false" aria-controls="protokollPanel" title="Ablaufprotokoll"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="label">Protokoll</span><span class="zaehler" id="zaehlerFehler" hidden>0</span></button></li>
+    </ul>
+    <details class="gruppe" id="messGruppe" open>
+      <summary class="eintrag" title="Messungen"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg><span class="label">Messungen</span><svg class="pfeil" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></summary>
+      <ul id="messListe"></ul>
+    </details>
+  </nav>
+  <div class="leiste-fuss">
+    <hr>
+    <button class="eintrag" id="nachtSchalter" role="switch" aria-checked="false" title="Nachtmodus"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span class="label">Nachtmodus</span><span class="schalter-zeichen"></span></button>
+    <button class="eintrag" id="transparenzSchalter" role="switch" aria-checked="false" title="Transparenz reduzieren (Glas deckend)"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 12h16"/></svg><span class="label">Deckend</span><span class="schalter-zeichen"></span></button>
+  </div>
+</aside>
+
+<aside class="panel glas" id="protokollPanel" data-offen="false" aria-label="Ablaufprotokoll">
+  <div class="panel-kopf"><h2>Ablaufprotokoll</h2><button class="knopf leise" id="protokollZu" aria-label="Protokoll schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <ul class="protokoll" id="protokollListe" aria-live="polite"></ul>
+</aside>
+
+<main class="inhalt" id="inhalt">
+  <div class="inhalt-innen">
+    <div class="alarmband" id="alarmband" role="alert" data-aktiv="false">
+      <span class="status krit"><i></i>Alarm</span><div class="text"><strong id="alarmTitel"></strong> <span id="alarmText"></span></div>
+      <button class="knopf" id="alarmQuittieren">Gesehen</button>
+    </div>
+
+    <!-- ===================== GANGANALYSE ===================== -->
+    <section id="ansicht-gang" class="ansicht" aria-labelledby="t-gang">
+      <div class="seite-kopf"><h1 id="t-gang">Ganganalyse</h1><p class="gedimmt">Video vom Vortraben laden, Klebepunkte antippen, Abschnitt auswerten.</p></div>
+      <div class="karte">
+        <div class="karte-kopf"><h2><span class="schritt-nr">1</span>Video wählen</h2></div>
+        <div class="zeile">
+          <label class="knopf primaer" for="videoDatei"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Video öffnen</label>
+          <input class="versteckt" type="file" id="videoDatei" accept="video/*">
+          <span id="videoInfo" class="gedimmt klein">Noch kein Video geladen.</span>
+        </div>
+        <div class="raster">
+          <label class="feld">Pferd<input type="text" id="pferdName" placeholder="z. B. Jonny" autocomplete="off"></label>
+          <label class="feld">Bildrate (fps)<input type="number" id="fpsFeld" min="15" max="240" step="1" value="60"><small id="fpsHinweis">wird beim Laden erkannt</small></label>
+          <label class="feld">Markerdurchmesser (mm)<input type="number" id="markerMm" min="10" max="200" step="1" value="50"><small>genau messen – daraus wird der Maßstab berechnet</small></label>
+        </div>
+      </div>
+      <div class="karte">
+        <div class="karte-kopf"><h2><span class="schritt-nr">2</span>Markerfarbe festlegen</h2><span class="klein gedimmt" id="erkennungInfo"></span></div>
+        <p class="klein gedimmt">Tippe im Bild auf einen Klebepunkt. Erkannte Punkte werden markiert.</p>
+        <div class="bildflaeche" id="vorschauFlaeche"><div class="leer" id="vorschauLeer">Hier erscheint das Video.</div><canvas id="vorschau" hidden></canvas></div>
+        <label class="feld">Position <span class="mono" id="zeitAnzeige">0,00 s</span><input type="range" id="zeitRegler" min="0" max="0" step="0.01" value="0" disabled></label>
+        <div class="zeile">
+          <span class="farbprobe" id="farbprobe" aria-hidden="true"></span>
+          <label class="feld" style="flex-direction:row;align-items:center;gap:8px">Farbe <input type="color" id="farbWahl" value="#ff2bb4"></label>
+          <label class="feld" style="flex:1;min-width:180px">Farbtoleranz <span class="mono" id="tolAnzeige">18°</span><input type="range" id="toleranz" min="6" max="45" step="1" value="18"></label>
+        </div>
+      </div>
+      <div class="karte">
+        <div class="karte-kopf"><h2><span class="schritt-nr">3</span>Abschnitt auswerten</h2></div>
+        <div class="raster">
+          <div class="feld">Start (s)<div class="zeile" style="flex-wrap:nowrap"><input type="number" id="startZeit" step="0.01" min="0" value="0"><button class="knopf" id="startSetzen" title="Aktuelle Position übernehmen">Hier</button></div></div>
+          <div class="feld">Ende (s)<div class="zeile" style="flex-wrap:nowrap"><input type="number" id="endZeit" step="0.01" min="0" value="0"><button class="knopf" id="endeSetzen" title="Aktuelle Position übernehmen">Hier</button></div></div>
+        </div>
+        <div class="feld">Blickrichtung
+          <div class="segmente" role="radiogroup" aria-label="Blickrichtung">
+            <label><input type="radio" name="richtung" value="auto" checked>Automatisch</label>
+            <label><input type="radio" name="richtung" value="vorn">Von vorn (Vorhand)</label>
+            <label><input type="radio" name="richtung" value="hinten">Von hinten (Hinterhand)</label>
+          </div>
+        </div>
+        <div class="zeile"><button class="knopf primaer" id="auswerten" disabled>Abschnitt auswerten</button><button class="knopf" id="abbrechen" hidden>Abbrechen</button><span class="klein gedimmt" id="laufStatus"></span></div>
+        <progress id="fortschritt" max="1" value="0" hidden></progress>
+      </div>
+    </section>
+
+    <!-- ===================== ERGEBNISSE ===================== -->
+    <section id="ansicht-ergebnis" class="ansicht" aria-labelledby="t-erg" hidden>
+      <div class="seite-kopf"><h1 id="t-erg">Ergebnisse</h1><p class="gedimmt">Kennwerte je Messung und Gesamtbewertung je Pferd.</p></div>
+      <div id="ergebnisLeer" class="karte"><p class="gedimmt">Noch keine Messung. Werte zuerst einen Abschnitt in der Ganganalyse aus.</p></div>
+      <div id="gesamtKarte" class="karte" hidden></div>
+      <div id="messKarte" class="karte" hidden></div>
+      <div class="zeile"><button class="knopf" id="exportAlle">Alle Messungen exportieren (JSON)</button><label class="knopf" for="importMess">Messungen importieren</label><input class="versteckt" type="file" id="importMess" accept="application/json"></div>
+    </section>
+
+    <!-- ===================== BOX LIVE ===================== -->
+    <section id="ansicht-box" class="ansicht" aria-labelledby="t-box" hidden>
+      <div class="seite-kopf"><h1 id="t-box">Box live</h1><p class="gedimmt">Liegen, Stehen und Fressen mit einer Kamera erkennen – ohne Halfter, mit KI-Modell im Browser.</p></div>
+      <div class="karte">
+        <div class="karte-kopf"><h2>Kamera</h2><span class="klein gedimmt" id="modellStatus">Modell nicht geladen</span></div>
+        <div class="raster">
+          <label class="feld">Kamera<select id="kameraWahl"><option value="">Standardkamera</option></select></label>
+          <div class="feld">Modell
+            <div class="segmente" role="radiogroup" aria-label="Modell">
+              <label><input type="radio" name="modell" value="lite_mobilenet_v2">Schnell</label>
+              <label><input type="radio" name="modell" value="mobilenet_v2" checked>Genau</label>
+            </div>
+          </div>
+          <label class="feld">Auswertungen pro Sekunde<input type="number" id="takt" min="0.5" max="10" step="0.5" value="2"></label>
+        </div>
+        <div class="zeile"><button class="knopf primaer" id="boxStart">Überwachung starten</button><button class="knopf" id="boxStopp" disabled>Stoppen</button><span class="klein gedimmt" id="boxInfo"></span></div>
+      </div>
+      <div class="karte">
+        <div class="karte-kopf"><div class="zustand-chip" id="zustandChip"><i></i><span id="zustandText">Aus</span></div><span class="klein gedimmt mono" id="liveWerte"></span></div>
+        <div class="bildflaeche" id="liveFlaeche"><div class="leer" id="liveLeer">Kamerabild erscheint nach dem Start.</div><video id="liveVideo" muted playsinline hidden></video><canvas class="ueber" id="liveUeber"></canvas></div>
+        <div class="zeile">
+          <button class="knopf" id="kalibStart" disabled>Stehhöhe kalibrieren (30 s)</button>
+          <button class="knopf" id="zoneZeichnen" disabled aria-pressed="false">Futterzone einzeichnen</button>
+          <button class="knopf leise halten" id="zoneLoeschen" disabled title="Zum Löschen 1 s halten">Zone löschen (halten)</button>
+          <span class="klein gedimmt" id="kalibInfo"></span>
+        </div>
+      </div>
+      <div class="karte">
+        <div class="karte-kopf"><h2>Benachrichtigung</h2></div>
+        <div class="raster">
+          <label class="zeile"><input type="checkbox" id="optTon" checked> Ton am Laptop</label>
+          <label class="zeile"><input type="checkbox" id="optMitteilung"> Browser-Mitteilung</label>
+          <label class="zeile"><input type="checkbox" id="optHandy"> Handy (ntfy)</label>
+        </div>
+        <details class="aufklapp" id="ntfyDetails"><summary>Handy-Mitteilung einrichten (ntfy)</summary>
+          <div class="raster" style="margin-top:8px">
+            <label class="feld">Server<input type="url" id="ntfyServer" value="https://ntfy.sh"></label>
+            <label class="feld">Thema (wie ein Passwort behandeln)<input type="text" id="ntfyThema" autocomplete="off"></label>
+            <label class="feld">E-Mail (optional)<input type="email" id="ntfyMail" placeholder="name@beispiel.de"></label>
+          </div>
+          <div class="zeile" style="margin-top:8px"><label class="zeile"><input type="checkbox" id="ntfyBild" checked> Standbild mitsenden</label><button class="knopf" id="ntfyTest">Testnachricht senden</button></div>
+          <p class="klein gedimmt" style="margin-top:6px">ntfy-App auf dem iPhone installieren, dasselbe Thema abonnieren. Nachrichten laufen über den ntfy-Server; wer das Thema kennt, kann mitlesen.</p>
+        </details>
+      </div>
+      <div class="karte">
+        <div class="karte-kopf"><h2>Aufzeichnung</h2></div>
+        <div class="raster">
+          <label class="zeile"><input type="checkbox" id="optClips" checked> Videoclip bei Ereignissen</label>
+          <label class="feld">Cliplänge (s)<input type="number" id="clipDauer" min="5" max="120" value="20"></label>
+          <label class="zeile"><input type="checkbox" id="optBilder" checked> Standbild regelmäßig</label>
+          <label class="feld">Standbild alle (min)<input type="number" id="bildAbstand" min="1" max="60" value="5"></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== ZEITSTRAHL ===================== -->
+    <section id="ansicht-verlauf" class="ansicht" aria-labelledby="t-verlauf" hidden>
+      <div class="seite-kopf"><h1 id="t-verlauf">Zeitstrahl</h1><p class="gedimmt">Tagesverlauf, Statistik, Clips und Standbilder der Box-Überwachung.</p></div>
+      <div class="karte">
+        <div class="karte-kopf"><h2>Tag</h2><label class="feld" style="flex-direction:row;align-items:center;gap:8px">Datum<select id="tagWahl"></select></label></div>
+        <div class="kacheln" id="tagKacheln"></div>
+        <div class="diagramm"><canvas id="zeitstrahl" height="120" role="img" aria-label="Zeitstrahl des Tages"></canvas><div class="tooltip" id="zsTip"></div></div>
+        <div class="legende" id="zsLegende"></div>
+        <details class="aufklapp"><summary>Ereignisse als Tabelle</summary><div class="tabelle-huelle"><table id="ereignisTabelle"></table></div></details>
+        <div class="zeile"><button class="knopf" id="tagExport">Tag exportieren (CSV)</button><button class="knopf leise halten" id="tagLoeschen" title="Zum Löschen 1 s halten">Tag löschen (halten)</button></div>
+      </div>
+      <div class="karte"><div class="karte-kopf"><h2>Videoclips</h2><span class="klein gedimmt" id="clipInfo"></span></div><div class="galerie" id="clipGalerie"></div></div>
+      <div class="karte"><div class="karte-kopf"><h2>Standbilder</h2><span class="klein gedimmt" id="bildInfo"></span></div><div class="galerie" id="bildGalerie"></div></div>
+    </section>
+
+    <!-- ===================== REGELWERK ===================== -->
+    <section id="ansicht-regeln" class="ansicht" aria-labelledby="t-regeln" hidden>
+      <div class="seite-kopf"><h1 id="t-regeln">Regelwerk</h1><p class="gedimmt">Das hinterlegte Wissen: jede Regel mit Bedingung, Begründung und Quelle. Werte sind anpassbar und werden im Browser gespeichert.</p></div>
+      <div class="zeile"><button class="knopf primaer" id="regelnSpeichern">Änderungen speichern</button><button class="knopf halten" id="regelnZurueck" title="Zum Zurücksetzen 1 s halten">Standard wiederherstellen (halten)</button><button class="knopf" id="regelnExport">Exportieren</button><label class="knopf" for="regelnImport">Importieren</label><input class="versteckt" type="file" id="regelnImport" accept="application/json"></div>
+      <div id="regelListe" class="ansicht" style="animation:none"></div>
+    </section>
+
+    <!-- ===================== ANLEITUNG ===================== -->
+    <section id="ansicht-anleitung" class="ansicht" aria-labelledby="t-anl" hidden>
+      <div class="seite-kopf"><h1 id="t-anl">Anleitung</h1></div>
+      <div class="karte"><h2>Ganganalyse: Aufnahme</h2>
+        <ul>
+          <li>Neonfarbene, matte Klebepunkte (z. B. pink, Ø 5 cm): <strong>Stirn</strong>, <strong>Kruppe</strong> (Kreuzbeinhöcker), beide <strong>Hüfthöcker</strong>, und an allen vier <strong>Fesseln</strong>. Bei grauen/weißen Pferden keine weißen oder gelben Punkte.</li>
+          <li>Kamera fest auf Stativ, Hochformat, 4K oder 1080p mit 60 fps, möglichst 2×/3×-Tele. Nicht mitschwenken.</li>
+          <li>Pferd an der Hand im Trab, 20 m gerade auf die Kamera zu und wieder weg, fester ebener Boden, 2–3 Durchgänge. Kopf nicht festhalten.</li>
+          <li>Video als Datei übertragen (nicht über die Fotomediathek), damit es nicht verkleinert wird.</li>
+        </ul>
+      </div>
+      <div class="karte"><h2>Ganganalyse: Auswertung</h2>
+        <ol>
+          <li>Video öffnen, auf einen Klebepunkt tippen – die Farbe wird übernommen. Toleranz so einstellen, dass alle Punkte und nichts anderes markiert sind.</li>
+          <li>Start und Ende auf <em>eine</em> gerade Trabstrecke setzen (nur hin oder nur zurück).</li>
+          <li>Auswerten. Von vorn wird der Kopf (Vorhand) gemessen, von hinten die Kruppe (Hinterhand).</li>
+        </ol>
+        <p class="klein">Vorzeichen: positiv = rechts, negativ = links. HDmin/PDmin: Absenken in der Stützphase; HDmax/PDmax: Anheben nach dem Abfußen.</p>
+      </div>
+      <div class="karte"><h2>Box live</h2>
+        <ul>
+          <li>USB-Kamera hoch in einer Boxenecke, ganze Box im Bild. Laptop am Netzteil, Fenster sichtbar lassen (im Hintergrund drosselt der Browser).</li>
+          <li>Beim ersten Start lädt die App das KI-Modell (COCO-SSD) aus dem Internet; danach liegt es meist im Browser-Cache.</li>
+          <li><strong>Stehhöhe kalibrieren</strong>, während das Pferd steht und sich in der Box bewegt – so lernt die App, wie hoch ein stehendes Pferd an jeder Stelle im Bild ist.</li>
+          <li><strong>Futterzone</strong> über Raufe/Krippe/Heuplatz ziehen.</li>
+          <li>Handy-Mitteilungen: ntfy-App installieren, Thema abonnieren, „Testnachricht senden“.</li>
+        </ul>
+      </div>
+      <div class="karte"><h2>Grenzen</h2>
+        <p>Die App zeigt Auffälligkeiten an, sie stellt keine Diagnose. Bauch- und Seitenlage werden noch nicht unterschieden; „Fressen“ heißt „am Futterplatz mit Bewegung“. Die Box-Grenzwerte sind App-Konventionen und sollten mit eigenen Beobachtungen nachjustiert werden.</p>
+      </div>
+    </section>
+
+    <p class="fuss" id="fuss">Gangbild · <span id="versionAnzeige"></span> · kein Ersatz für die tierärztliche Untersuchung</p>
+  </div>
+</main>
+<video id="quellVideo" muted playsinline preload="auto" hidden></video>
