@@ -29,7 +29,7 @@
   --schatten: 0 10px 40px rgb(0 0 0 / 0.2);
   --r-glas: 18px; --r-eintrag: 10px; --r-karte: 16px; --p-karte: 16px; --r-feld: 8px;
   --leiste-offen: 230px; --leiste-zu: 68px; --panel: 270px; --rand: 16px;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1); --t-zustand: 0.45s; --t-text: 0.25s;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1); --t-zustand: 0.3s; --t-text: 0.25s;
   /* Flächen (Licht von vorn: höhere Ebene = heller) */
   --flaeche: oklch(from var(--seite) calc(l + 0.035) c h);
   --flaeche-hoch: oklch(from var(--seite) calc(l + 0.05) calc(c * 0.5) h);
@@ -1554,7 +1554,7 @@ Tagebuch.vorschlaege = (eintraege, feld) => {
 // ============================================================
 // APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
 // ============================================================
-const VERSION = 'V14';
+const VERSION = 'V15';
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const speicher = {

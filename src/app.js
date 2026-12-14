@@ -1,7 +1,7 @@
 // ============================================================
 // APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
 // ============================================================
-const VERSION = 'V14';
+const VERSION = 'V15';
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const speicher = {
