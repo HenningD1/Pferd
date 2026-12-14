@@ -1,7 +1,7 @@
 // ============================================================
 // APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
 // ============================================================
-const VERSION = 'V03';
+const VERSION = 'V04';
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const speicher = {
@@ -597,6 +597,19 @@ function setzeIndikatoren() {
 }
 const _zeige = zeige; zeige = (z) => { _zeige(z); requestAnimationFrame(setzeIndikatoren); };
 window.addEventListener('resize', () => requestAnimationFrame(setzeIndikatoren));
+// ---------- Update-Prüfung: neue Version auf GitHub Pages erkennen ----------
+async function pruefeUpdate() {
+  if (!/^https?:/.test(location.protocol)) return;
+  try {
+    const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+    const neu = (await r.text()).match(/const VERSION = '([^']+)'/)?.[1];
+    if (neu && neu !== VERSION) { $('updateText').textContent = `Neue Version ${neu} verfügbar (du nutzt ${VERSION}).`; $('updateband').dataset.aktiv = 'true'; protokoll(`Update gefunden: ${neu}`); }
+  } catch { }
+}
+$('updateLaden').addEventListener('click', () => { $('updateLaden').textContent = 'Lädt …'; location.replace(location.pathname + '?v=' + Date.now()); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pruefeUpdate(); });
+setInterval(pruefeUpdate, 30 * 60000);
 initOberflaeche();
 requestAnimationFrame(setzeIndikatoren);
+pruefeUpdate();
 window.App = { G, BOX, Gang, zeige, werteAus, MESS: () => MESS, VERSION, setzeTheme };
