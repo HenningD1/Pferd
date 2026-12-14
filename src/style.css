@@ -241,6 +241,7 @@ textarea { font: inherit; color: var(--text); background: var(--flaeche-tief); b
 .tb-eintrag:active { transform: scale(0.99); }
 .tb-eintrag:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
 .tb-eintrag[aria-current="true"] { border-color: var(--primaer); }
+.tb-eintrag .foto-zahl { margin-left: 8px; font-weight: 500; }
 .tb-eintrag .datum { font-weight: 600; font-variant-numeric: tabular-nums; }
 .tb-eintrag .details { grid-column: 1 / -1; font-size: 13px; opacity: var(--gedimmt); }
 @media (pointer: coarse) { textarea { font-size: 16px; } input[type="date"] { font-size: 16px; } }
@@ -282,6 +283,44 @@ input[type="date"] { font: inherit; color: var(--text); background: var(--flaech
 .neu-wert { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 .neu-wert input { flex: 1 1 140px; }
 .neu-wert select { flex: 0 1 170px; width: auto; }
+.ablage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 120px; padding: 16px; text-align: center; cursor: pointer;
+  border-radius: 12px; border: 2px dashed var(--linie-stark); background: var(--flaeche-tief); transition: border-color var(--dauer) var(--ease), box-shadow var(--dauer) var(--ease), background-color var(--dauer) var(--ease), transform var(--dauer) var(--ease); }
+.ablage svg { width: 28px; height: 28px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: var(--gedimmt); }
+.ablage-titel { font-weight: 600; }
+.ablage:hover { background: oklch(from var(--flaeche-tief) calc(l - 0.02) c h); }
+.ablage:active { transform: scale(0.99); }
+.ablage:has(input:focus-visible) { outline: 2px solid var(--fokus); outline-offset: 2px; }
+/* R62: beim Darüberziehen antwortet die Fläche mit Rand, Glow und Text */
+.ablage[data-ziel="true"] { border-color: var(--primaer); background: color-mix(in oklch, var(--primaer) 10%, var(--flaeche-tief)); box-shadow: 0 0 0 4px color-mix(in oklch, var(--primaer) 22%, transparent), 0 8px 28px -8px var(--primaer); }
+.ablage[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+.spuren { display: flex; flex-direction: column; gap: 8px; }
+.spuren:empty { display: none; }
+.spuren-kopf { font-size: 13px; font-weight: 600; }
+.spur { display: grid; grid-template-columns: 48px 1fr auto; grid-template-areas: "bild text aktion" "bild balken balken"; gap: 8px 16px; align-items: center; padding: 8px; border-radius: 12px; background: var(--flaeche-hoch); border: 1px solid var(--linie); }
+.spur > img, .spur > .platz { grid-area: bild; }
+.spur > div:first-of-type { grid-area: text; min-width: 0; }
+.spur > .zeile { grid-area: aktion; justify-content: flex-end; }
+.spur > progress { grid-area: balken; }
+@media (max-width: 600px) { .spur { grid-template-columns: 48px 1fr; grid-template-areas: "bild text" "bild aktion" "balken balken"; gap: 8px; } .spur > .zeile { justify-content: flex-start; } .spur .knopf { min-height: 44px; } }
+.spur img, .spur .platz { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: var(--flaeche-tief); }
+.spur .name { font-weight: 500; overflow-wrap: anywhere; }
+.spur .info { font-size: 12px; opacity: var(--gedimmt); font-variant-numeric: tabular-nums; }
+.spur progress { width: 100%; height: 6px; }
+.spur[data-zustand="fehler"] { border-color: var(--krit); }
+.spur[data-zustand="fehler"] .info { opacity: 1; }
+.bildraster { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.bildraster:empty { display: none; }
+.bild-kachel { all: unset; box-sizing: border-box; display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; overflow: hidden; cursor: zoom-in; background: var(--flaeche-tief); border: 1px solid var(--linie); position: relative; transition: transform var(--dauer) var(--ease); }
+.bild-kachel img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bild-kachel:active { transform: scale(var(--press)); }
+.bild-kachel:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+.bild-kachel .unterschrift { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px; font-size: 11px; background: var(--overlay-grund); color: var(--overlay-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lichtbox { width: min(920px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 16px; border: 1px solid var(--linie); border-radius: 18px; background: var(--flaeche-hoch); color: var(--text); box-shadow: var(--schatten); }
+.lichtbox[open] { display: flex; flex-direction: column; gap: 16px; animation: aufziehen 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+.lichtbox::backdrop { background: rgb(0 0 0 / 0.55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+@keyframes aufziehen { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+.lichtbox-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; }
+.lichtbox img { max-width: 100%; max-height: 62dvh; object-fit: contain; border-radius: 10px; align-self: center; background: var(--flaeche-tief); }
 .reiter-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .reiter-zeile { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--flaeche-hoch); border: 1px solid var(--linie); min-height: 48px; }
 .reiter-wahl { flex: 1; display: flex; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; min-height: 40px; }

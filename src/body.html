@@ -228,12 +228,24 @@
       <div class="karte">
         <label class="feld"><span style="font-size:16px;font-weight:600">Notiz</span><textarea id="tbNotiz" rows="3" placeholder="Freitext, z. B. Futtermenge, Beobachtung, Befund des Tierarztes"></textarea></label>
       </div>
+      <div class="karte" id="tbBilderKarte">
+        <div class="karte-kopf"><h2>Bilder</h2><span class="klein gedimmt" id="tbBildZaehler"></span></div>
+        <label class="ablage" id="tbAblage" for="tbBildDatei">
+          <input class="versteckt" type="file" id="tbBildDatei" accept="image/*" multiple>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg>
+          <span class="ablage-titel" id="tbAblageTitel">Bilder auswählen oder hierher ziehen</span>
+          <span class="klein gedimmt" id="tbAblageText">JPG, PNG, HEIC · werden automatisch verkleinert</span>
+        </label>
+        <div class="zeile"><label class="knopf" for="tbKamera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto aufnehmen</label><input class="versteckt" type="file" id="tbKamera" accept="image/*" capture="environment"></div>
+        <div class="spuren" id="tbSpuren" aria-live="polite"></div>
+        <ul class="bildraster" id="tbGalerie"></ul>
+      </div>
       <div class="karte" id="tbAuto" hidden></div>
       <div class="zeile"><button class="knopf primaer" id="tbSpeichern">Eintrag speichern</button><button class="knopf leise halten" id="tbLoeschen" hidden title="Zum Löschen 1 s halten">Eintrag löschen (halten)</button><span class="klein gedimmt" id="tbStatus"></span></div>
       <div class="karte">
         <div class="karte-kopf"><h2>Einträge</h2><label class="feld" style="flex-direction:row;align-items:center;gap:8px">Pferd<select id="tbFilter"></select></label></div>
         <ul class="tb-liste" id="tbListe"></ul>
-        <div class="zeile"><button class="knopf" id="tbExportCsv">Als CSV exportieren</button><button class="knopf" id="tbExportJson">Sicherung (JSON)</button><label class="knopf" for="tbImport">Sicherung laden</label><input class="versteckt" type="file" id="tbImport" accept="application/json"></div>
+        <div class="zeile"><button class="knopf" id="tbExportCsv">Als CSV exportieren</button><button class="knopf" id="tbExportJson">Sicherung mit Bildern (JSON)</button><label class="knopf" for="tbImport">Sicherung laden</label><input class="versteckt" type="file" id="tbImport" accept="application/json"></div>
       </div>
     </section>
 
@@ -254,6 +266,12 @@
       </details>
     </section>
 
+    <dialog class="lichtbox" id="bildDialog" aria-label="Bild">
+      <form method="dialog" class="lichtbox-kopf"><span class="klein gedimmt" id="bildDetails"></span><button class="knopf leise" value="zu" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
+      <img id="bildGross" alt="">
+      <label class="feld">Bildunterschrift<input type="text" id="bildText" autocomplete="off" placeholder="z. B. Schwellung Fessel VL"></label>
+      <div class="zeile"><button class="knopf" id="bildLaden">Herunterladen</button><button class="knopf leise halten" id="bildLoeschen" title="Zum Löschen 1 s halten">Bild löschen (halten)</button></div>
+    </dialog>
     <p class="fuss" id="fuss">Gangbild · <span id="versionAnzeige"></span> · kein Ersatz für die tierärztliche Untersuchung</p>
   </div>
 </main>

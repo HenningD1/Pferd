@@ -1,7 +1,7 @@
 // ============================================================
 // APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
 // ============================================================
-const VERSION = 'V12';
+const VERSION = 'V13';
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const speicher = {
@@ -471,7 +471,14 @@ const ZUSTAND_NAME = { stehen: 'Stehen', liegen: 'Liegen', fressen: 'Fressen', u
 // IndexedDB für Clips und Standbilder
 const DB = {
   db: null,
-  async oeffne() { if (this.db) return this.db; this.db = await new Promise((res, rej) => { const r = indexedDB.open('gangbild', 1); r.onupgradeneeded = () => { for (const s of ['clips', 'bilder']) { const st = r.result.createObjectStore(s, { keyPath: 'id', autoIncrement: true }); st.createIndex('tag', 'tag'); } }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); return this.db; },
+  async oeffne() { if (this.db) return this.db; this.db = await new Promise((res, rej) => { const r = indexedDB.open('gangbild', 2); r.onupgradeneeded = () => { const db = r.result;
+      for (const s of ['clips', 'bilder']) if (!db.objectStoreNames.contains(s)) { const st = db.createObjectStore(s, { keyPath: 'id', autoIncrement: true }); st.createIndex('tag', 'tag'); }
+      if (!db.objectStoreNames.contains('tbBilder')) db.createObjectStore('tbBilder', { keyPath: 'id' }).createIndex('eintrag', 'eintrag'); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('Datenbank ist in einem anderen Tab geöffnet')); }); return this.db; },
+  speichere(store, obj) { return this.tx(store, 'readwrite', s => s.put(obj)); },
+  async index(store, idx, key) { const db = await this.oeffne(); return new Promise((res) => { const r = db.transaction(store).objectStore(store).index(idx).getAll(key); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); }); },
+  async zaehle(store, idx) { const db = await this.oeffne(); return new Promise((res) => { const m = new Map(), r = db.transaction(store).objectStore(store).index(idx).openKeyCursor();
+    r.onsuccess = () => { const c = r.result; if (!c) return res(m); m.set(c.key, (m.get(c.key) || 0) + 1); c.continue(); }; r.onerror = () => res(m); }); },
   async tx(store, mode, fn) { const db = await this.oeffne(); return new Promise((res, rej) => { const t = db.transaction(store, mode), s = t.objectStore(store); const r = fn(s); t.oncomplete = () => res(r?.result); t.onerror = () => rej(t.error); }); },
   put(store, obj) { return this.tx(store, 'readwrite', s => s.add(obj)); },
   async tag(store, tag) { const db = await this.oeffne(); return new Promise((res) => { const r = db.transaction(store).objectStore(store).index('tag').getAll(tag); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); }); },
@@ -723,7 +730,7 @@ const TB = {
     const d = $('tbDatum').value, p = TB.pferd(), e = TB.eintraege.find(x => x.datum === d && x.pferd === p);
     TB.aktuell = e ? JSON.parse(JSON.stringify(e)) : Tagebuch.leer(d, p, TB.modell()); TB.eigenFeld = null;
     $('tbLoeschen').hidden = !e; $('tbHinweis').textContent = e ? 'Vorhandener Eintrag – Änderungen überschreiben ihn.' : 'Neuer Eintrag, alles auf „unauffällig“ vorausgewählt.';
-    TB.zeichneFormular(); TB.zeichneAuto(); TB.zeichneListe();
+    TB.zeichneFormular(); TB.zeichneAuto(); TB.zeichneListe(); TBB.zeige();
   },
   zaehle() { const n = Tagebuch.befunde(TB.aktuell, RW, TB.modell()).length; $('tbStatus').textContent = n ? `${n} Auffälligkeit${n > 1 ? 'en' : ''}` : 'alles unauffällig'; },
   zeichneFormular() {
@@ -768,7 +775,7 @@ const TB = {
       return `<li><button class="tb-eintrag" data-tb="${e.id}" ${aktiv ? 'aria-current="true"' : ''}><span class="datum">${datum}</span><span>${esc(e.pferd)}</span>${statusHtml(b.length ? 'hinweis' : 'unauffaellig').replace('Hinweis', b.length + ' auffällig')}
         ${b.length || e.ereignisse.length || e.notiz ? `<span class="details">${esc([...b, ...e.ereignisse, e.notiz ? '„' + e.notiz.slice(0, 80) + (e.notiz.length > 80 ? '…' : '') + '“' : ''].filter(Boolean).join(' · '))}</span>` : ''}</button></li>`; }).join('')
       || '<li class="klein gedimmt">Noch keine Einträge.</li>';
-    staffeln($('tbListe'));
+    staffeln($('tbListe')); TBB.markiereListe();
   },
   // Eigenen Wert anlegen (aus Tagebuch oder Editor)
   neuerWert(fid, text, status) {
@@ -813,7 +820,7 @@ const TB = {
 $('tbDatum').addEventListener('change', () => TB.lade());
 $('tbPferd').addEventListener('change', () => { $('tbNeuFeld').hidden = $('tbPferd').value !== '__neu'; if ($('tbPferd').value === '__neu') $('tbNeu').focus(); else { speicher.schreib('tagebuch.pferd', $('tbPferd').value); TB.lade(); } });
 // Neuer Name: Formular nicht neu aufbauen (sonst gehen Eingaben verloren, wenn man direkt ein Auswahlfeld antippt)
-$('tbNeu').addEventListener('change', () => { const p = TB.pferd(); if (TB.eintraege.some(e => e.datum === $('tbDatum').value && e.pferd === p)) TB.lade(); else if (TB.aktuell) TB.aktuell.pferd = p; });
+$('tbNeu').addEventListener('change', () => { const p = TB.pferd(); if (TB.eintraege.some(e => e.datum === $('tbDatum').value && e.pferd === p)) TB.lade(); else if (TB.aktuell) TB.aktuell.pferd = p; TBB.zeige(); });
 $('tbFormular').addEventListener('change', (e) => {
   const t = e.target, a = TB.aktuell; if (!a) return;
   if (t.dataset.feld) {
@@ -862,7 +869,7 @@ $('tbSpeichern').addEventListener('click', () => {
   $('tbSpeichern').textContent = 'Gespeichert ✓'; setTimeout(() => $('tbSpeichern').textContent = 'Eintrag speichern', 2000);
   protokoll(`Tagebuch: ${p}, ${a.datum} gespeichert`);
 });
-$('tbLoeschen').addEventListener('gehalten', () => { const a = TB.aktuell; TB.eintraege = TB.eintraege.filter(e => !(e.datum === a.datum && e.pferd === a.pferd)); TB.speichereListe(); TB.lade(); protokoll(`Tagebuch: Eintrag ${a.pferd}, ${a.datum} gelöscht`); });
+$('tbLoeschen').addEventListener('gehalten', async () => { const a = TB.aktuell; await TBB.loescheEintrag(`${a.pferd}|${a.datum}`); TB.eintraege = TB.eintraege.filter(e => !(e.datum === a.datum && e.pferd === a.pferd)); TB.speichereListe(); TB.lade(); protokoll(`Tagebuch: Eintrag ${a.pferd}, ${a.datum} gelöscht`); });
 $('tbFilter').addEventListener('change', () => TB.zeichneListe());
 $('tbListe').addEventListener('click', (e) => { const b = e.target.closest('[data-tb]'); if (!b) return; const x = TB.eintraege.find(q => q.id === b.dataset.tb); if (!x) return;
   $('tbDatum').value = x.datum; if (![...$('tbPferd').options].some(o => o.value === x.pferd)) TB.fuellePferde(); $('tbPferd').value = x.pferd; $('tbNeuFeld').hidden = true; TB.lade(); $('inhalt').scrollIntoView({ behavior: 'smooth' }); });
@@ -872,10 +879,126 @@ $('tbExportCsv').addEventListener('click', () => {
   const zeilen = TB.eintraege.map(e => [e.datum, e.pferd, ...felder.filter(f => f.typ !== 'mehrfach').map(f => f.typ === 'zahl' ? (Number.isFinite(e.vital[f.id]) ? String(e.vital[f.id]).replace('.', ',') : '') : Tagebuch.wahl(e, f).text + ((e.beine[f.id] || []).length ? ' (' + e.beine[f.id].join(', ') + ')' : '') + (e.grad[f.id] ? ', Grad ' + e.grad[f.id] : '')), e.ereignisse.join(', '), Tagebuch.befunde(e, RW, m).length, (e.notiz || '').replace(/[\n;]/g, ' ')].map(x => `"${String(x).replace(/"/g, '""')}"`).join(';'));
   herunterladen(`gangbild_tagebuch_${TB.heute()}.csv`, '﻿' + [kopf.join(';'), ...zeilen].join('\n'), 'text/csv');
 });
-$('tbExportJson').addEventListener('click', () => herunterladen(`gangbild_tagebuch_${TB.heute()}.json`, JSON.stringify({ version: VERSION, tagebuch: TB.eintraege, anpassung: TB.anp }, null, 1), 'application/json'));
+$('tbExportJson').addEventListener('click', async () => {
+  const k = $('tbExportJson'); k.textContent = 'Wird erstellt …';
+  try {
+    const db = await DB.oeffne(), alle = await new Promise((res) => { const r = db.transaction('tbBilder').objectStore('tbBilder').getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); });
+    const bilder = []; for (const b of alle) bilder.push({ id: b.id, eintrag: b.eintrag, t: b.t, name: b.name, text: b.text, typ: b.typ, w: b.w, h: b.h, original: b.original, daten: await TBB.alsDaten(b.blob) });
+    herunterladen(`gangbild_tagebuch_${TB.heute()}.json`, JSON.stringify({ version: VERSION, tagebuch: TB.eintraege, anpassung: TB.anp, bilder }), 'application/json');
+    k.textContent = `Gespeichert ✓ (${bilder.length} Bilder)`;
+  } catch (err) { k.textContent = 'Fehlgeschlagen'; protokoll('Sicherung fehlgeschlagen: ' + err.message, 'fehler'); }
+  setTimeout(() => k.textContent = 'Sicherung mit Bildern (JSON)', 2500);
+});
 $('tbImport').addEventListener('change', async (e) => { try { const d = JSON.parse(await e.target.files[0].text()); const neu = (d.tagebuch || []).filter(x => x.datum && x.pferd && !TB.eintraege.some(y => y.datum === x.datum && y.pferd === x.pferd)).map(x => Tagebuch.migriere(x));
   TB.eintraege.push(...neu); if (d.anpassung) for (const [fid, liste] of Object.entries(d.anpassung.eigene || {})) for (const o of liste) if (!(TB.anp.eigene[fid] ||= []).some(x => x.id === o.id)) TB.anp.eigene[fid].push(o);
-  TB.speichereAnp(); TB.speichereListe(); TB.oeffne(); TB.zeichneEditor(); protokoll(`Tagebuch: ${neu.length} Einträge geladen`); } catch (err) { protokoll('Tagebuch-Import fehlgeschlagen: ' + err.message, 'fehler'); } });
+  let nb = 0; for (const b of d.bilder || []) { try { const blob = await (await fetch(b.daten)).blob(); const vorschau = (await TBB.verkleinere(blob, 360)).blob;
+    await DB.speichere('tbBilder', { id: b.id, eintrag: b.eintrag, t: b.t, name: b.name, text: b.text || '', typ: blob.type, groesse: blob.size, original: b.original, w: b.w, h: b.h, blob, vorschau }); nb++; } catch { } }
+  TB.speichereAnp(); TB.speichereListe(); TB.oeffne(); TB.zeichneEditor(); protokoll(`Tagebuch: ${neu.length} Einträge und ${nb} Bilder geladen`); } catch (err) { protokoll('Tagebuch-Import fehlgeschlagen: ' + err.message, 'fehler'); } });
+
+// --- Tagebuch: Bilder (lokal in IndexedDB, je Eintrag = Pferd + Datum) ---
+// Upload-Regeln R62–R66: Ablage antwortet beim Darüberziehen, ehrlicher Fortschritt je Datei,
+// Fehler und Wiederholen in derselben Zeile, Vorschau statt Dateiname, jede Datei eigene Spur.
+const kb = (b) => b >= 1048576 ? fmt(b / 1048576, 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const TBB = {
+  spuren: [], urls: [], offen: null,
+  schluessel() { const p = TB.pferd(), d = $('tbDatum').value; return p && d ? `${p}|${d}` : null; },
+  async zeige() {
+    const k = TBB.schluessel();
+    $('tbAblage').setAttribute('aria-disabled', String(!k));
+    $('tbAblageTitel').textContent = k ? 'Bilder auswählen oder hierher ziehen' : 'Erst Pferd und Datum wählen';
+    const liste = k ? (await DB.index('tbBilder', 'eintrag', k)).sort((a, b) => a.t - b.t) : [];
+    const alt = TBB.urls; TBB.urls = [];
+    $('tbGalerie').innerHTML = liste.map(b => { const u = URL.createObjectURL(b.vorschau || b.blob); TBB.urls.push(u);
+      return `<li><button class="bild-kachel" data-bild="${b.id}" aria-label="Bild öffnen${b.text ? ': ' + esc(b.text) : ''}"><img src="${u}" alt="${esc(b.text || 'Bild')}" loading="lazy">${b.text ? `<span class="unterschrift">${esc(b.text)}</span>` : ''}</button></li>`; }).join('');
+    setTimeout(() => alt.forEach(u => URL.revokeObjectURL(u)), 1000);
+    staffeln($('tbGalerie'));
+    $('tbBildZaehler').textContent = liste.length ? `${liste.length} Bild${liste.length > 1 ? 'er' : ''}` : '';
+  },
+  async verkleinere(quelle, max) {
+    const bmp = await createImageBitmap(quelle, { imageOrientation: 'from-image' });
+    const f = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * f); c.height = Math.round(bmp.height * f);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+    let b = await new Promise(r => c.toBlob(r, 'image/webp', 0.82));          // R29: WebP, wo der Browser es kann
+    if (!b || b.type !== 'image/webp') b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+    return { blob: b, w: c.width, h: c.height };
+  },
+  hinzufuegen(dateien) {
+    const k = TBB.schluessel(); if (!k) { $('tbStatus').textContent = 'Bitte zuerst Pferd und Datum wählen.'; return; }
+    for (const f of dateien) {
+      if (!(f.type || '').startsWith('image/') && !/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name || '')) continue;
+      let url = ''; try { url = URL.createObjectURL(f); } catch { }
+      TBB.spuren.push({ id: 's' + Math.random().toString(36).slice(2), datei: f, url, name: f.name || 'Foto', groesse: f.size, eintrag: k, zustand: 'warten', prozent: 0, stufe: 'Wartet …' });
+    }
+    TBB.zeichneSpuren(); navigator.storage?.persist?.().catch(() => { }); TBB.arbeite();
+  },
+  laeuft: false,
+  async arbeite() { if (TBB.laeuft) return; TBB.laeuft = true; try { let s; while ((s = TBB.spuren.find(x => x.zustand === 'warten'))) await TBB.eine(s); } finally { TBB.laeuft = false; } },
+  async eine(s) {
+    try {
+      s.zustand = 'laeuft';
+      if (!s.gross) { s.stufe = 'Einlesen und verkleinern …'; s.prozent = 15; TBB.zeichneSpuren(); s.gross = await TBB.verkleinere(s.datei, 1600); }
+      if (!s.klein) { s.stufe = 'Vorschau erstellen …'; s.prozent = 60; TBB.zeichneSpuren(); s.klein = (await TBB.verkleinere(s.gross.blob, 360)).blob; }
+      s.stufe = 'Speichern …'; s.prozent = 80; TBB.zeichneSpuren();
+      await DB.speichere('tbBilder', { id: 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), eintrag: s.eintrag, t: Date.now(), name: s.name, typ: s.gross.blob.type,
+        groesse: s.gross.blob.size, original: s.groesse, w: s.gross.w, h: s.gross.h, blob: s.gross.blob, vorschau: s.klein, text: '' });
+      s.zustand = 'fertig'; s.prozent = 100; s.stufe = `Gespeichert ✓ · ${kb(s.groesse)} → ${kb(s.gross.blob.size)}`; TBB.zeichneSpuren();
+      protokoll(`Tagebuch: Bild „${s.name}“ gespeichert (${kb(s.gross.blob.size)})`);
+      TBB.zeige(); TBB.markiereListe();
+      setTimeout(() => { TBB.entferneSpur(s.id); }, 1800);
+    } catch (err) {
+      s.zustand = 'fehler'; s.prozent = s.gross ? 60 : 0;
+      s.stufe = !s.gross ? 'Format kann nicht gelesen werden (z. B. HEIC am PC) – als JPG speichern und erneut wählen' : 'Speichern fehlgeschlagen: ' + (err.message || err);
+      TBB.zeichneSpuren(); protokoll(`Tagebuch: Bild „${s.name}“ – ${s.stufe}`, 'fehler');
+    }
+  },
+  entferneSpur(id) { const s = TBB.spuren.find(x => x.id === id); if (s?.url) URL.revokeObjectURL(s.url); TBB.spuren = TBB.spuren.filter(x => x.id !== id); TBB.zeichneSpuren(); },
+  zeichneSpuren() {
+    const sp = TBB.spuren; if (!sp.length) { $('tbSpuren').innerHTML = ''; return; }
+    const fertig = sp.filter(s => s.zustand === 'fertig').length, fehler = sp.filter(s => s.zustand === 'fehler').length;
+    $('tbSpuren').innerHTML = `<div class="spuren-kopf">${fertig} von ${sp.length} gespeichert${fehler ? ` · ${fehler} fehlgeschlagen` : ''}</div>` + sp.map(s => `
+      <div class="spur" data-zustand="${s.zustand}">${s.url ? `<img src="${s.url}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'platz'}))">` : '<span class="platz"></span>'}
+        <div><div class="name">${esc(s.name)}</div><div class="info">${kb(s.groesse)} · ${esc(s.stufe)}</div></div>
+        <div class="zeile">${s.zustand === 'fehler' ? `${s.gross ? `<button class="knopf" data-spur-neu="${s.id}">Ab Speichern fortsetzen</button>` : ''}<button class="knopf leise" data-spur-weg="${s.id}">Entfernen</button>` : `<span class="info">${s.prozent} %</span>`}</div>
+        ${s.zustand !== 'fehler' ? `<progress max="100" value="${s.prozent}" aria-label="Fortschritt ${esc(s.name)}"></progress>` : ''}</div>`).join('');
+  },
+  async markiereListe() {
+    const n = await DB.zaehle('tbBilder', 'eintrag').catch(() => new Map());
+    document.querySelectorAll('#tbListe [data-tb]').forEach(b => { const e = TB.eintraege.find(x => x.id === b.dataset.tb); const z = e && n.get(`${e.pferd}|${e.datum}`);
+      b.querySelector('.foto-zahl')?.remove(); if (z) b.querySelector('.datum').insertAdjacentHTML('beforeend', `<span class="foto-zahl klein gedimmt" aria-label="${z} Bilder">📷 ${z}</span>`); });
+  },
+  async oeffne(id) {
+    const b = await DB.tx('tbBilder', 'readonly', s => s.get(id)); if (!b) return; TBB.offen = b;
+    const u = URL.createObjectURL(b.blob); $('bildGross').src = u; $('bildGross').alt = b.text || 'Bild';
+    $('bildDetails').textContent = `${b.w} × ${b.h} · ${kb(b.groesse)}${b.original ? ' (Original ' + kb(b.original) + ')' : ''} · ${new Date(b.t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}`;
+    $('bildText').value = b.text || ''; $('bildDialog').showModal();
+    $('bildDialog').addEventListener('close', () => setTimeout(() => URL.revokeObjectURL(u), 300), { once: true });
+  },
+  async loescheEintrag(key) { const l = await DB.index('tbBilder', 'eintrag', key); for (const b of l) await DB.del('tbBilder', b.id); },
+  async alsDaten(blob) { return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); }); }
+};
+$('tbBildDatei').addEventListener('change', (e) => { TBB.hinzufuegen([...e.target.files]); e.target.value = ''; });
+$('tbKamera').addEventListener('change', (e) => { TBB.hinzufuegen([...e.target.files]); e.target.value = ''; });
+(() => {
+  const a = $('tbAblage'); let tiefe = 0;
+  const zuruecksetzen = () => { tiefe = 0; a.dataset.ziel = 'false'; $('tbAblageTitel').textContent = TBB.schluessel() ? 'Bilder auswählen oder hierher ziehen' : 'Erst Pferd und Datum wählen'; $('tbAblageText').textContent = 'JPG, PNG, HEIC · werden automatisch verkleinert'; };
+  a.addEventListener('dragenter', (e) => { e.preventDefault(); tiefe++; a.dataset.ziel = 'true';
+    const n = [...(e.dataTransfer?.items || [])].filter(i => i.kind === 'file').length;
+    $('tbAblageTitel').textContent = 'Loslassen zum Hinzufügen'; $('tbAblageText').textContent = n ? `${n} Datei${n > 1 ? 'en' : ''} · wird an ${TB.pferd() || '?'}, ${new Date(($('tbDatum').value || TB.heute()) + 'T12:00').toLocaleDateString('de-DE')} gehängt` : ''; });
+  a.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+  a.addEventListener('dragleave', () => { if (--tiefe <= 0) zuruecksetzen(); });
+  a.addEventListener('drop', (e) => { e.preventDefault(); zuruecksetzen(); TBB.hinzufuegen([...e.dataTransfer.files]); });
+  document.addEventListener('paste', (e) => { if ($('ansicht-tagebuch').hidden) return; const f = [...(e.clipboardData?.files || [])].filter(x => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); TBB.hinzufuegen(f); } });
+})();
+$('tbSpuren').addEventListener('click', (e) => {
+  const neu = e.target.closest('[data-spur-neu]'), weg = e.target.closest('[data-spur-weg]');
+  if (neu) { const s = TBB.spuren.find(x => x.id === neu.dataset.spurNeu); if (s) { s.zustand = 'warten'; s.stufe = 'Wartet …'; TBB.zeichneSpuren(); TBB.arbeite(); } }
+  if (weg) TBB.entferneSpur(weg.dataset.spurWeg);
+});
+$('tbGalerie').addEventListener('click', (e) => { const k = e.target.closest('[data-bild]'); if (k) TBB.oeffne(k.dataset.bild); });
+$('bildText').addEventListener('change', async () => { const b = TBB.offen; if (!b) return; b.text = $('bildText').value.trim(); await DB.speichere('tbBilder', b); TBB.zeige(); });
+$('bildLaden').addEventListener('click', () => { const b = TBB.offen; if (!b) return; const [p, d] = b.eintrag.split('|'); herunterladen(`${p}_${d}_${b.id}.${b.typ.includes('webp') ? 'webp' : 'jpg'}`, b.blob); });
+$('bildLoeschen').addEventListener('gehalten', async () => { const b = TBB.offen; if (!b) return; await DB.del('tbBilder', b.id); $('bildDialog').close(); TBB.offen = null; TBB.zeige(); TBB.markiereListe(); protokoll('Tagebuch: Bild gelöscht'); });
 
 // --- Tagebuch: Editor (Einstellungen) ---
 $('tbEditor').addEventListener('toggle', (e) => { const k = e.target.dataset?.key; if (!k) return; if (e.target.open) TB.editorOffen.add(k); else TB.editorOffen.delete(k); speicher.schreib('tagebuch.editorOffen', [...TB.editorOffen]); }, true);
@@ -970,4 +1093,4 @@ wendeReiterAn();
 initOberflaeche();
 requestAnimationFrame(setzeIndikatoren);
 pruefeUpdate();
-window.App = { TB,  G, BOX, Gang, zeige, werteAus, MESS: () => MESS, VERSION, setzeTheme };
+window.App = { TB, TBB, DB,  G, BOX, Gang, zeige, werteAus, MESS: () => MESS, VERSION, setzeTheme };
