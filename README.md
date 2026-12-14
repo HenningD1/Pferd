@@ -2,7 +2,7 @@
 
 Web-App zur Ganganalyse (Lahmheit) und Live-Überwachung der Box (Stehen, Liegen, Fressen) für eigene Pferde.
 
-**App öffnen:** https://henningd1.github.io/pferd/ (nach Aktivierung von GitHub Pages)
+**App öffnen:** https://henningd1.github.io/Pferd/
 
 Aktuelle Version: **V12** (unten in der App angezeigt).
 
