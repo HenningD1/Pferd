@@ -150,6 +150,26 @@ const REGELWERK_STANDARD = {
       wenn: 'derselbe Alarm innerhalb von {pause_min} min erneut ausgelöst würde',
       dann: 'wird er nicht noch einmal gesendet.',
       begruendung: 'Verhindert Dauerklingeln.',
-      quelle: null }
+      quelle: null },
+
+    // ---------- Tagebuch: Vitalwerte in Ruhe ----------
+    { id: 'T1', gruppe: 'Tagebuch · Vitalwerte', titel: 'Körpertemperatur (rektal)',
+      art: 'Literatur', parameter: { min: 37.2, max: 38.0 }, einheit: { min: '°C', max: '°C' },
+      wenn: 'die gemessene Temperatur unter {min} °C oder über {max} °C liegt',
+      dann: 'wird sie im Tagebuch als auffällig markiert.',
+      begruendung: 'Normalbereich erwachsener Pferde in Ruhe; Fieber ist ein frühes Krankheitszeichen.',
+      quelle: { text: 'ISME Avenches / Vetsuisse Bern, Poster „Gesund oder krank“ (2025)', url: 'https://www.agroscope.admin.ch/dam/de/sd-web/T8bmeHTu8UqD/Poster%20Gesund%20oder%20krank.pdf' } },
+    { id: 'T2', gruppe: 'Tagebuch · Vitalwerte', titel: 'Puls (Herzfrequenz) in Ruhe',
+      art: 'Literatur', parameter: { min: 28, max: 44 }, einheit: { min: '/min', max: '/min' },
+      wenn: 'der Ruhepuls unter {min} oder über {max} Schlägen pro Minute liegt',
+      dann: 'wird er im Tagebuch als auffällig markiert.',
+      begruendung: 'Erhöhter Ruhepuls kann auf Schmerz (z. B. Kolik), Fieber oder Aufregung hinweisen.',
+      quelle: { text: 'ISME Avenches / Vetsuisse Bern, Poster „Gesund oder krank“ (2025)', url: 'https://www.agroscope.admin.ch/dam/de/sd-web/T8bmeHTu8UqD/Poster%20Gesund%20oder%20krank.pdf' } },
+    { id: 'T3', gruppe: 'Tagebuch · Vitalwerte', titel: 'Atemfrequenz in Ruhe',
+      art: 'Literatur', parameter: { min: 8, max: 16 }, einheit: { min: '/min', max: '/min' },
+      wenn: 'die Atemfrequenz in Ruhe unter {min} oder über {max} Atemzügen pro Minute liegt',
+      dann: 'wird sie im Tagebuch als auffällig markiert.',
+      begruendung: 'Beschleunigte Atmung in Ruhe ist ein unspezifisches Warnzeichen (Schmerz, Fieber, Atemwege, Hitze).',
+      quelle: { text: 'ISME Avenches / Vetsuisse Bern, Poster „Gesund oder krank“ (2025)', url: 'https://www.agroscope.admin.ch/dam/de/sd-web/T8bmeHTu8UqD/Poster%20Gesund%20oder%20krank.pdf' } }
   ]
 };

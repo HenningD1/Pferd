@@ -223,6 +223,28 @@ input[type="checkbox"] { accent-color: var(--primaer); width: 18px; height: 18px
 .kachel .name { font-size: 12px; font-weight: 500; opacity: var(--gedimmt); }
 
 /* Befunde mit Status (Symbol + Wort + Farbe) */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 12px; border-radius: 999px; background: var(--flaeche-hoch); border: 1px solid var(--linie-stark); font-weight: 500; font-size: 13px; cursor: pointer; transition: transform var(--dauer) var(--ease), background-color var(--dauer) var(--ease); -webkit-user-select: none; user-select: none; }
+.chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.chip:active { transform: scale(var(--press)); }
+.chip:has(input:checked) { border-color: var(--primaer); background: color-mix(in oklch, var(--primaer) 16%, var(--flaeche-hoch)); }
+.chip:has(input:checked)::before { content: "✓"; font-weight: 700; }
+.chip:has(input:focus-visible) { outline: 2px solid var(--fokus); outline-offset: 2px; }
+.tb-feld .kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+.tb-feld .status { font-size: 11px; padding: 1px 6px 1px 4px; }
+.tb-zusatz { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+textarea { font: inherit; color: var(--text); background: var(--flaeche-tief); border: 1px solid var(--linie-stark); border-radius: var(--r-feld); padding: 9px 10px; width: 100%; resize: vertical; min-width: 0; }
+.tb-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tb-eintrag { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--flaeche-hoch); border: 1px solid var(--linie); cursor: pointer; transition: background-color var(--dauer) var(--ease), transform var(--dauer) var(--ease); }
+.tb-eintrag:hover { background: oklch(from var(--flaeche-hoch) calc(l - 0.02) c h); }
+:root[data-theme="dark"] .tb-eintrag:hover { background: oklch(from var(--flaeche-hoch) calc(l + 0.03) c h); }
+.tb-eintrag:active { transform: scale(0.99); }
+.tb-eintrag:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+.tb-eintrag[aria-current="true"] { border-color: var(--primaer); }
+.tb-eintrag .datum { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tb-eintrag .details { grid-column: 1 / -1; font-size: 13px; opacity: var(--gedimmt); }
+@media (pointer: coarse) { textarea { font-size: 16px; } input[type="date"] { font-size: 16px; } }
+input[type="date"] { font: inherit; color: var(--text); background: var(--flaeche-tief); border: 1px solid var(--linie-stark); border-radius: var(--r-feld); padding: 9px 10px; min-height: 40px; width: 100%; min-width: 0; }
 .reiter-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .reiter-zeile { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--flaeche-hoch); border: 1px solid var(--linie); min-height: 48px; }
 .reiter-wahl { flex: 1; display: flex; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; min-height: 40px; }

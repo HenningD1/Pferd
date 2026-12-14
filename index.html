@@ -231,6 +231,28 @@ input[type="checkbox"] { accent-color: var(--primaer); width: 18px; height: 18px
 .kachel .name { font-size: 12px; font-weight: 500; opacity: var(--gedimmt); }
 
 /* Befunde mit Status (Symbol + Wort + Farbe) */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 12px; border-radius: 999px; background: var(--flaeche-hoch); border: 1px solid var(--linie-stark); font-weight: 500; font-size: 13px; cursor: pointer; transition: transform var(--dauer) var(--ease), background-color var(--dauer) var(--ease); -webkit-user-select: none; user-select: none; }
+.chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.chip:active { transform: scale(var(--press)); }
+.chip:has(input:checked) { border-color: var(--primaer); background: color-mix(in oklch, var(--primaer) 16%, var(--flaeche-hoch)); }
+.chip:has(input:checked)::before { content: "✓"; font-weight: 700; }
+.chip:has(input:focus-visible) { outline: 2px solid var(--fokus); outline-offset: 2px; }
+.tb-feld .kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+.tb-feld .status { font-size: 11px; padding: 1px 6px 1px 4px; }
+.tb-zusatz { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+textarea { font: inherit; color: var(--text); background: var(--flaeche-tief); border: 1px solid var(--linie-stark); border-radius: var(--r-feld); padding: 9px 10px; width: 100%; resize: vertical; min-width: 0; }
+.tb-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tb-eintrag { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--flaeche-hoch); border: 1px solid var(--linie); cursor: pointer; transition: background-color var(--dauer) var(--ease), transform var(--dauer) var(--ease); }
+.tb-eintrag:hover { background: oklch(from var(--flaeche-hoch) calc(l - 0.02) c h); }
+:root[data-theme="dark"] .tb-eintrag:hover { background: oklch(from var(--flaeche-hoch) calc(l + 0.03) c h); }
+.tb-eintrag:active { transform: scale(0.99); }
+.tb-eintrag:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+.tb-eintrag[aria-current="true"] { border-color: var(--primaer); }
+.tb-eintrag .datum { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tb-eintrag .details { grid-column: 1 / -1; font-size: 13px; opacity: var(--gedimmt); }
+@media (pointer: coarse) { textarea { font-size: 16px; } input[type="date"] { font-size: 16px; } }
+input[type="date"] { font: inherit; color: var(--text); background: var(--flaeche-tief); border: 1px solid var(--linie-stark); border-radius: var(--r-feld); padding: 9px 10px; min-height: 40px; width: 100%; min-width: 0; }
 .reiter-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .reiter-zeile { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--flaeche-hoch); border: 1px solid var(--linie); min-height: 48px; }
 .reiter-wahl { flex: 1; display: flex; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; min-height: 40px; }
@@ -335,6 +357,7 @@ details[open]::details-content { block-size: auto; opacity: 1; }
       <li data-reiter="box"><button class="eintrag" data-ziel="box" title="Box live"><svg viewBox="0 0 24 24"><path d="M3 10 12 4l9 6v10H3z"/><circle cx="12" cy="14" r="3"/></svg><span class="label">Box live</span><span class="zaehler" id="zaehlerLive" hidden>●</span></button></li>
       <li data-reiter="verlauf"><button class="eintrag" data-ziel="verlauf" title="Zeitstrahl"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="label">Zeitstrahl</span></button></li>
       <li data-reiter="regeln"><button class="eintrag" data-ziel="regeln" title="Regelwerk"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg><span class="label">Regelwerk</span></button></li>
+      <li data-reiter="tagebuch"><button class="eintrag" data-ziel="tagebuch" title="Tagebuch"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h12M9 8h6M9 11h4"/></svg><span class="label">Tagebuch</span></button></li>
       <li data-reiter="anleitung"><button class="eintrag" data-ziel="anleitung" title="Anleitung"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"/></svg><span class="label">Anleitung</span></button></li>
       <li data-reiter="protokoll"><button class="eintrag" id="protokollKnopf" aria-expanded="false" aria-controls="protokollPanel" title="Ablaufprotokoll"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="label">Protokoll</span><span class="zaehler" id="zaehlerFehler" hidden>0</span></button></li>
     </ul>
@@ -528,6 +551,36 @@ details[open]::details-content { block-size: auto; opacity: 1; }
       </div>
     </section>
 
+    <!-- ===================== TAGEBUCH ===================== -->
+    <section id="ansicht-tagebuch" class="ansicht" aria-labelledby="t-tb" hidden>
+      <div class="seite-kopf"><h1 id="t-tb">Tagebuch</h1><p class="gedimmt">Tägliche Beobachtungen per Auswahl festhalten. Vorausgewählt ist jeweils „unauffällig“ – nur Abweichungen ändern.</p></div>
+      <div class="karte">
+        <div class="raster">
+          <label class="feld">Datum<input type="date" id="tbDatum"></label>
+          <label class="feld">Pferd<select id="tbPferd"></select></label>
+          <label class="feld" id="tbNeuFeld" hidden>Name des neuen Pferds<input type="text" id="tbNeu" autocomplete="off" placeholder="z. B. Jonny"></label>
+        </div>
+        <div class="zeile">
+          <button class="knopf" id="tbAllesNormal">Alles unauffällig</button>
+          <button class="knopf" id="tbWieLetzt">Wie letzter Eintrag</button>
+          <span class="klein gedimmt" id="tbHinweis"></span>
+        </div>
+      </div>
+      <div id="tbFormular" class="ansicht" style="animation:none"></div>
+      <div class="karte">
+        <div class="karte-kopf"><h2>Besonderes heute</h2></div>
+        <div class="chips" id="tbEreignisse"></div>
+        <label class="feld">Notiz<textarea id="tbNotiz" rows="3" placeholder="Freitext, z. B. Futtermenge, Beobachtung, Befund des Tierarztes"></textarea></label>
+      </div>
+      <div class="karte" id="tbAuto" hidden></div>
+      <div class="zeile"><button class="knopf primaer" id="tbSpeichern">Eintrag speichern</button><button class="knopf leise halten" id="tbLoeschen" hidden title="Zum Löschen 1 s halten">Eintrag löschen (halten)</button><span class="klein gedimmt" id="tbStatus"></span></div>
+      <div class="karte">
+        <div class="karte-kopf"><h2>Einträge</h2><label class="feld" style="flex-direction:row;align-items:center;gap:8px">Pferd<select id="tbFilter"></select></label></div>
+        <ul class="tb-liste" id="tbListe"></ul>
+        <div class="zeile"><button class="knopf" id="tbExportCsv">Als CSV exportieren</button><button class="knopf" id="tbExportJson">Sicherung (JSON)</button><label class="knopf" for="tbImport">Sicherung laden</label><input class="versteckt" type="file" id="tbImport" accept="application/json"></div>
+      </div>
+    </section>
+
     <!-- ===================== EINSTELLUNGEN ===================== -->
     <section id="ansicht-einstellungen" class="ansicht" aria-labelledby="t-einst" hidden>
       <div class="seite-kopf"><h1 id="t-einst">Einstellungen</h1></div>
@@ -697,7 +750,27 @@ const REGELWERK_STANDARD = {
       wenn: 'derselbe Alarm innerhalb von {pause_min} min erneut ausgelöst würde',
       dann: 'wird er nicht noch einmal gesendet.',
       begruendung: 'Verhindert Dauerklingeln.',
-      quelle: null }
+      quelle: null },
+
+    // ---------- Tagebuch: Vitalwerte in Ruhe ----------
+    { id: 'T1', gruppe: 'Tagebuch · Vitalwerte', titel: 'Körpertemperatur (rektal)',
+      art: 'Literatur', parameter: { min: 37.2, max: 38.0 }, einheit: { min: '°C', max: '°C' },
+      wenn: 'die gemessene Temperatur unter {min} °C oder über {max} °C liegt',
+      dann: 'wird sie im Tagebuch als auffällig markiert.',
+      begruendung: 'Normalbereich erwachsener Pferde in Ruhe; Fieber ist ein frühes Krankheitszeichen.',
+      quelle: { text: 'ISME Avenches / Vetsuisse Bern, Poster „Gesund oder krank“ (2025)', url: 'https://www.agroscope.admin.ch/dam/de/sd-web/T8bmeHTu8UqD/Poster%20Gesund%20oder%20krank.pdf' } },
+    { id: 'T2', gruppe: 'Tagebuch · Vitalwerte', titel: 'Puls (Herzfrequenz) in Ruhe',
+      art: 'Literatur', parameter: { min: 28, max: 44 }, einheit: { min: '/min', max: '/min' },
+      wenn: 'der Ruhepuls unter {min} oder über {max} Schlägen pro Minute liegt',
+      dann: 'wird er im Tagebuch als auffällig markiert.',
+      begruendung: 'Erhöhter Ruhepuls kann auf Schmerz (z. B. Kolik), Fieber oder Aufregung hinweisen.',
+      quelle: { text: 'ISME Avenches / Vetsuisse Bern, Poster „Gesund oder krank“ (2025)', url: 'https://www.agroscope.admin.ch/dam/de/sd-web/T8bmeHTu8UqD/Poster%20Gesund%20oder%20krank.pdf' } },
+    { id: 'T3', gruppe: 'Tagebuch · Vitalwerte', titel: 'Atemfrequenz in Ruhe',
+      art: 'Literatur', parameter: { min: 8, max: 16 }, einheit: { min: '/min', max: '/min' },
+      wenn: 'die Atemfrequenz in Ruhe unter {min} oder über {max} Atemzügen pro Minute liegt',
+      dann: 'wird sie im Tagebuch als auffällig markiert.',
+      begruendung: 'Beschleunigte Atmung in Ruhe ist ein unspezifisches Warnzeichen (Schmerz, Fieber, Atemwege, Hitze).',
+      quelle: { text: 'ISME Avenches / Vetsuisse Bern, Poster „Gesund oder krank“ (2025)', url: 'https://www.agroscope.admin.ch/dam/de/sd-web/T8bmeHTu8UqD/Poster%20Gesund%20oder%20krank.pdf' } }
   ]
 };
 
@@ -1149,9 +1222,69 @@ class BoxLogik {
 }
 
 // ============================================================
+// TAGEBUCH – tägliche Beobachtungen per Auswahlfeldern
+// Erste Option je Feld = unauffällig und vorausgewählt.
+// neutral: Optionen, die weder auffällig noch unauffällig sind („nicht beobachtet“).
+// info: Felder ohne Bewertung (Arbeit, Haltung).
+// ============================================================
+const TB_GRUPPEN = [
+  { titel: 'Befinden & Fütterung', felder: [
+    { id: 'befinden', name: 'Allgemeinbefinden', optionen: ['munter, aufmerksam', 'ruhig', 'matt, teilnahmslos', 'unruhig, nervös'], neutral: [1] },
+    { id: 'fressen', name: 'Fressen', optionen: ['normal', 'langsamer / weniger', 'frisst nicht', 'mehr als sonst'] },
+    { id: 'trinken', name: 'Trinken', optionen: ['normal', 'weniger', 'mehr', 'nicht beobachtet'], neutral: [3] },
+    { id: 'kot', name: 'Kot (Äppel)', optionen: ['normal geformt', 'weich', 'Durchfall / Kotwasser', 'trocken, fest', 'wenig', 'kein Kot gesehen'] },
+    { id: 'urin', name: 'Urin', optionen: ['normal', 'nicht beobachtet', 'auffällig (Farbe, Menge)'], neutral: [1] }
+  ] },
+  { titel: 'Bewegung', felder: [
+    { id: 'gang', name: 'Gangbild', optionen: ['taktrein', 'leicht unregelmäßig', 'deutlich lahm', 'nicht beurteilt'], neutral: [3], beine: true, grad: true },
+    { id: 'liegen', name: 'Liegen / Wälzen', optionen: ['unauffällig', 'auffällig viel liegen', 'häufiges Wälzen', 'nicht beobachtet'], neutral: [3] },
+    { id: 'verhalten', name: 'Verhalten bei der Arbeit', optionen: ['wie immer', 'unwillig', 'guckig / schreckhaft', 'schnell müde', 'nicht gearbeitet'], neutral: [4] }
+  ] },
+  { titel: 'Körper', felder: [
+    { id: 'hufe', name: 'Hufe', optionen: ['unauffällig', 'warm', 'Pulsation fühlbar', 'Eisen locker', 'Eisen verloren', 'Strahlfäule / Geruch'], beine: true },
+    { id: 'beine', name: 'Beine', optionen: ['unauffällig', 'Schwellung / Galle', 'vermehrte Wärme', 'Wunde', 'Mauke'], beine: true },
+    { id: 'haut', name: 'Haut & Fell', optionen: ['unauffällig', 'Wunde / Kratzer', 'Scheuerstelle', 'Schwellung / Beule', 'Ekzem / Juckreiz', 'Druckstelle Sattel / Geschirr'] },
+    { id: 'kopf', name: 'Augen, Nase, Atmung', optionen: ['klar, frei', 'Auge tränt', 'Nasenausfluss', 'Husten', 'Atmung angestrengt'] }
+  ] },
+  { titel: 'Arbeit & Haltung', info: true, felder: [
+    { id: 'arbeit', name: 'Arbeit', optionen: ['Pause', 'Koppel / Paddock', 'Führen / Spaziergang', 'Longe', 'Reiten', 'Fahren', 'Führanlage'] },
+    { id: 'dauer', name: 'Dauer', optionen: ['–', '15 min', '30 min', '45 min', '60 min', '90 min', 'über 90 min'] },
+    { id: 'intensitaet', name: 'Intensität', optionen: ['–', 'leicht', 'mittel', 'anstrengend'] },
+    { id: 'haltung', name: 'Haltung heute', optionen: ['Box', 'Box + Paddock', 'Weide', 'Offenstall'] }
+  ] }
+];
+const TB_VITAL = [
+  { id: 'temp', name: 'Temperatur', einheit: '°C', step: 0.1, regel: 'T1' },
+  { id: 'puls', name: 'Puls in Ruhe', einheit: '/min', step: 1, regel: 'T2' },
+  { id: 'atmung', name: 'Atmung in Ruhe', einheit: '/min', step: 1, regel: 'T3' }
+];
+const TB_EREIGNISSE = ['Hufschmied', 'Tierarzt', 'Entwurmung', 'Impfung', 'Zahnarzt', 'Physio / Osteopath', 'Sattler', 'Medikament', 'Futterumstellung', 'Transport / Turnier'];
+const TB_BEINE = [['VL', 'vorn links'], ['VR', 'vorn rechts'], ['HL', 'hinten links'], ['HR', 'hinten rechts']];
+const TB_FELDER = TB_GRUPPEN.flatMap(g => g.felder.map(f => ({ ...f, info: !!g.info })));
+
+const Tagebuch = {
+  leer(datum, pferd) { const w = {}; for (const f of TB_FELDER) w[f.id] = 0; return { id: 't' + Date.now(), datum, pferd, werte: w, beine: {}, grad: {}, vital: {}, ereignisse: [], notiz: '' }; },
+  // Auffälligkeiten eines Eintrags (Auswahlfelder + Vitalwerte nach Regelwerk)
+  befunde(e, RW) {
+    const out = [];
+    for (const f of TB_FELDER) {
+      const i = e.werte?.[f.id] ?? 0; if (f.info || !i || (f.neutral || []).includes(i)) continue;
+      const beine = (e.beine?.[f.id] || []).join(', '), grad = e.grad?.[f.id];
+      out.push(`${f.name}: ${f.optionen[i]}${beine ? ' (' + beine + ')' : ''}${grad ? ', Grad ' + grad : ''}`);
+    }
+    const R = Object.fromEntries(RW.regeln.map(r => [r.id, r.parameter]));
+    for (const v of TB_VITAL) {
+      const x = e.vital?.[v.id]; if (!Number.isFinite(x)) continue; const p = R[v.regel]; if (!p) continue;
+      if (x < p.min || x > p.max) out.push(`${v.name} ${String(x).replace('.', ',')} ${v.einheit} (Normal ${String(p.min).replace('.', ',')}–${String(p.max).replace('.', ',')})`);
+    }
+    return out;
+  }
+};
+
+// ============================================================
 // APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
 // ============================================================
-const VERSION = 'V10';
+const VERSION = 'V11';
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const speicher = {
@@ -1189,7 +1322,7 @@ function ladeRegelwerk() {
 }
 
 // ---------- Navigation, Leiste, Theme ----------
-const ANSICHTEN = ['gang', 'ergebnis', 'box', 'verlauf', 'regeln', 'anleitung', 'einstellungen'];
+const ANSICHTEN = ['gang', 'ergebnis', 'box', 'verlauf', 'tagebuch', 'regeln', 'anleitung', 'einstellungen'];
 function zeige(ziel) {
   for (const a of ANSICHTEN) $('ansicht-' + a).hidden = a !== ziel;
   document.querySelectorAll('.eintrag[data-ziel]').forEach(b => { if (b.dataset.ziel === ziel) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -1197,6 +1330,7 @@ function zeige(ziel) {
   if (ziel === 'verlauf') zeichneVerlauf();
   if (ziel === 'regeln') zeichneRegeln();
   if (ziel === 'einstellungen') zeichneReiterEinstellungen();
+  if (ziel === 'tagebuch') TB.oeffne();
   if (window.matchMedia('(max-width: 600px)').matches) setzeLeiste(false);
   $('inhalt').scrollTo?.(0, 0); window.scrollTo(0, 0);
 }
@@ -1287,9 +1421,14 @@ document.addEventListener('pointerup', beendeZug); document.addEventListener('po
 navListe.addEventListener('contextmenu', (e) => { if (e.target.closest('li[data-reiter]')) e.preventDefault(); });
 
 // ---------- Reiter: Reihenfolge und Sichtbarkeit (Einstellungen) ----------
-const REITER = [['gang', 'Ganganalyse'], ['ergebnis', 'Ergebnisse'], ['box', 'Box live'], ['verlauf', 'Zeitstrahl'], ['regeln', 'Regelwerk'], ['anleitung', 'Anleitung'], ['protokoll', 'Protokoll'], ['messungen', 'Messungen (Gruppe)']];
+const REITER = [['gang', 'Ganganalyse'], ['ergebnis', 'Ergebnisse'], ['box', 'Box live'], ['verlauf', 'Zeitstrahl'], ['tagebuch', 'Tagebuch'], ['regeln', 'Regelwerk'], ['anleitung', 'Anleitung'], ['protokoll', 'Protokoll'], ['messungen', 'Messungen (Gruppe)']];
 const reiterLi = (id) => navListe.querySelector(`li[data-reiter="${id}"]`);
-function leseReiter() { const c = speicher.lies('leiste.reiter', {}); return { reihenfolge: Array.isArray(c.reihenfolge) ? c.reihenfolge : REITER.slice(0, 7).map(r => r[0]), versteckt: Array.isArray(c.versteckt) ? c.versteckt : [] }; }
+function leseReiter() {
+  const c = speicher.lies('leiste.reiter', {}), alle = REITER.filter(r => r[0] !== 'messungen').map(r => r[0]);
+  let r = Array.isArray(c.reihenfolge) ? c.reihenfolge.filter(id => alle.includes(id)) : [...alle];
+  for (const id of alle) if (!r.includes(id)) { const i = alle.indexOf(id), vor = alle.slice(0, i).reverse().find(x => r.includes(x)); r.splice(vor ? r.indexOf(vor) + 1 : 0, 0, id); }
+  return { reihenfolge: r, versteckt: Array.isArray(c.versteckt) ? c.versteckt : [] };
+}
 function speichereReiter(versteckt = leseReiter().versteckt) {
   speicher.schreib('leiste.reiter', { reihenfolge: [...navListe.querySelectorAll('li[data-reiter]')].map(li => li.dataset.reiter), versteckt });
   zeichneReiterEinstellungen();
@@ -1583,7 +1722,7 @@ function zeichneZyklen(k, g) {
 // ============================================================
 // REGELWERK-ANSICHT
 // ============================================================
-const PARAM_NAMEN = { min: 'Minimum', kopf_mm_px: 'Kopf', becken_mm_px: 'Becken', min_s: 'Minimum', max_s: 'Maximum', min_quote: 'Mindestanteil', faktor: 'Faktor', grenzwert_mm: 'Grenzwert', hoehen_anteil: 'Höhenanteil', haltezeit_s: 'Haltezeit', ueberdeckung: 'Überdeckung', max_min: 'Maximum', anzahl: 'Anzahl', fenster_min: 'Zeitfenster', bewegung: 'Bewegung', dauer_s: 'Dauer', max_h: 'Maximum', min_min: 'Minimum', pause_min: 'Pause' };
+const PARAM_NAMEN = { max: 'Maximum', min: 'Minimum', kopf_mm_px: 'Kopf', becken_mm_px: 'Becken', min_s: 'Minimum', max_s: 'Maximum', min_quote: 'Mindestanteil', faktor: 'Faktor', grenzwert_mm: 'Grenzwert', hoehen_anteil: 'Höhenanteil', haltezeit_s: 'Haltezeit', ueberdeckung: 'Überdeckung', max_min: 'Maximum', anzahl: 'Anzahl', fenster_min: 'Zeitfenster', bewegung: 'Bewegung', dauer_s: 'Dauer', max_h: 'Maximum', min_min: 'Minimum', pause_min: 'Pause' };
 function zeichneRegeln() {
   const gruppen = [...new Set(RW.regeln.map(r => r.gruppe))];
   const fuelle = (txt, p) => esc(txt).replace(/\{(\w+)\}/g, (_, k) => `<strong>${fmt(p[k], Number.isInteger(p[k]) ? 0 : 2)}</strong>`);
@@ -1843,6 +1982,118 @@ async function zeichneVerlauf() {
 }
 $('tagWahl').addEventListener('change', zeichneVerlauf);
 
+// ============================================================
+// TAGEBUCH-ANSICHT
+// ============================================================
+const TB = {
+  eintraege: speicher.lies('tagebuch', []), aktuell: null,
+  heute() { return tagSchluessel(Date.now()); },
+  pferde() { return [...new Set([...speicher.lies('pferde', []), ...TB.eintraege.map(e => e.pferd), ...MESS.map(m => m.pferd)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')); },
+  speichereListe() { TB.eintraege.sort((a, b) => b.datum.localeCompare(a.datum) || a.pferd.localeCompare(b.pferd)); speicher.schreib('tagebuch', TB.eintraege); },
+  oeffne() {
+    if (!$('tbDatum').value) $('tbDatum').value = TB.heute();
+    TB.fuellePferde(); TB.lade(); TB.zeichneListe();
+  },
+  fuellePferde() {
+    const p = TB.pferde(), alt = $('tbPferd').value || speicher.lies('tagebuch.pferd', p[0] || '');
+    $('tbPferd').innerHTML = p.map(n => `<option>${esc(n)}</option>`).join('') + '<option value="__neu">+ Neues Pferd …</option>';
+    $('tbPferd').value = p.includes(alt) ? alt : (p[0] || '__neu'); $('tbNeuFeld').hidden = $('tbPferd').value !== '__neu';
+    const f = $('tbFilter').value; $('tbFilter').innerHTML = '<option value="">alle</option>' + p.map(n => `<option>${esc(n)}</option>`).join(''); $('tbFilter').value = p.includes(f) ? f : '';
+  },
+  pferd() { return $('tbPferd').value === '__neu' ? $('tbNeu').value.trim() : $('tbPferd').value; },
+  // Vorhandenen Eintrag (Datum + Pferd) laden oder neuen mit Vorauswahl anlegen
+  lade() {
+    const d = $('tbDatum').value, p = TB.pferd();
+    const e = TB.eintraege.find(x => x.datum === d && x.pferd === p);
+    TB.aktuell = e ? JSON.parse(JSON.stringify(e)) : Tagebuch.leer(d, p);
+    $('tbLoeschen').hidden = !e; $('tbHinweis').textContent = e ? 'Vorhandener Eintrag – Änderungen überschreiben ihn.' : 'Neuer Eintrag, alles auf „unauffällig“ vorausgewählt.';
+    TB.zeichneFormular(); TB.zeichneAuto(); TB.zeichneListe();
+  },
+  zeichneFormular() {
+    const e = TB.aktuell, R = Object.fromEntries(RW.regeln.map(r => [r.id, r.parameter]));
+    const feld = (f) => {
+      const i = e.werte[f.id] ?? 0, abw = !f.info && i > 0 && !(f.neutral || []).includes(i);
+      const beine = f.beine && abw ? `<div class="chips">${TB_BEINE.map(([k, n]) => `<label class="chip" title="${n}"><input type="checkbox" data-bein="${f.id}" value="${k}" ${(e.beine[f.id] || []).includes(k) ? 'checked' : ''}>${k}</label>`).join('')}</div>` : '';
+      const grad = f.grad && abw ? `<label class="feld">Lahmheitsgrad (AAEP)<select data-grad="${f.id}">${['–', '1 – kaum sichtbar', '2 – nur unter Bedingungen', '3 – im Trab deutlich', '4 – auch im Schritt', '5 – belastet kaum'].map((t, k) => `<option value="${k}" ${(e.grad[f.id] || 0) == k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : '';
+      return `<div class="feld tb-feld"><span class="kopf"><label for="tb_${f.id}">${f.name}</label>${abw ? '<span class="status warn"><i></i>auffällig</span>' : ''}</span>
+        <select id="tb_${f.id}" data-feld="${f.id}">${f.optionen.map((o, k) => `<option value="${k}" ${k === i ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${beine || grad ? `<div class="tb-zusatz">${beine}${grad}</div>` : ''}</div>`;
+    };
+    const vital = TB_VITAL.map(v => { const x = e.vital[v.id], p = R[v.regel], abw = Number.isFinite(x) && p && (x < p.min || x > p.max);
+      return `<label class="feld tb-feld"><span class="kopf"><span>${v.name} (${v.einheit})</span><span class="status warn" data-vital-status="${v.id}" ${abw ? '' : 'hidden'}><i></i>auffällig</span></span><input type="text" inputmode="decimal" autocomplete="off" data-vital="${v.id}" value="${Number.isFinite(x) ? String(x).replace('.', ',') : ''}" placeholder="${p ? String(p.min).replace('.', ',') + '–' + String(p.max).replace('.', ',') : ''}"></label>`; }).join('');
+    $('tbFormular').innerHTML = TB_GRUPPEN.map(g => `<div class="karte"><div class="karte-kopf"><h2>${g.titel}</h2></div><div class="raster">${g.felder.map(feld).join('')}</div></div>`).join('')
+      + `<div class="karte"><div class="karte-kopf"><h2>Vitalwerte (optional)</h2><span class="klein gedimmt">Normalbereich in Ruhe, siehe Regelwerk T1–T3</span></div><div class="raster">${vital}</div></div>`;
+    $('tbEreignisse').innerHTML = TB_EREIGNISSE.map(n => `<label class="chip"><input type="checkbox" data-ereignis value="${esc(n)}" ${e.ereignisse.includes(n) ? 'checked' : ''}>${esc(n)}</label>`).join('');
+    $('tbNotiz').value = e.notiz || '';
+    const n = Tagebuch.befunde(e, RW).length; $('tbStatus').textContent = n ? `${n} Auffälligkeit${n > 1 ? 'en' : ''}` : 'alles unauffällig';
+  },
+  zeichneAuto() {
+    const d = $('tbDatum').value, p = TB.pferd(), von = new Date(d + 'T00:00').getTime(), bis = von + 86400000;
+    const seg = VERLAUF.segmente.filter(x => x.ende > von && x.start < bis), ev = VERLAUF.ereignisse.filter(x => x.t >= von && x.t < bis);
+    const min = (z) => Math.round(seg.filter(x => x.z === z).reduce((a, x) => a + Math.min(x.ende, bis) - Math.max(x.start, von), 0) / 60000);
+    const mess = MESS.filter(m => m.pferd === p && tagSchluessel(new Date(m.datum).getTime()) === d);
+    const teile = [];
+    if (seg.length) teile.push(`Box: ${min('liegen')} min Liegen, ${min('fressen')} min Fressen, ${ev.filter(x => x.typ === 'hinlegen').length}× hingelegt, ${ev.filter(x => x.typ === 'alarm').length} Alarme`);
+    for (const m of mess) { const b = Gang.bewerte(m.k, RW); teile.push(`Ganganalyse ${m.k.bereich}: ${STATUS[b.status][1]}${b.seite && b.seite !== '?' ? ' (' + (b.seite === 'R' ? 'rechts' : 'links') + ')' : ''}`); }
+    $('tbAuto').hidden = !teile.length;
+    $('tbAuto').innerHTML = `<div class="karte-kopf"><h2>Automatisch erfasst</h2><span class="klein gedimmt">aus Box live und Ganganalyse</span></div><ul class="befunde">${teile.map(t => `<li class="befund">${statusHtml('info')}<div>${esc(t)}</div></li>`).join('')}</ul>`;
+  },
+  zeichneListe() {
+    const f = $('tbFilter').value, liste = TB.eintraege.filter(e => !f || e.pferd === f).slice(0, 60);
+    $('tbListe').innerHTML = liste.map(e => { const b = Tagebuch.befunde(e, RW);
+      const datum = new Date(e.datum + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' });
+      const aktiv = TB.aktuell && e.datum === TB.aktuell.datum && e.pferd === TB.aktuell.pferd;
+      return `<li><button class="tb-eintrag" data-tb="${e.id}" ${aktiv ? 'aria-current="true"' : ''}><span class="datum">${datum}</span><span>${esc(e.pferd)}</span>${statusHtml(b.length ? 'hinweis' : 'unauffaellig').replace('Hinweis', b.length + ' auffällig')}
+        ${b.length || e.ereignisse.length || e.notiz ? `<span class="details">${esc([...b, ...e.ereignisse, e.notiz ? '„' + e.notiz.slice(0, 80) + (e.notiz.length > 80 ? '…' : '') + '“' : ''].filter(Boolean).join(' · '))}</span>` : ''}</button></li>`; }).join('')
+      || '<li class="klein gedimmt">Noch keine Einträge.</li>';
+    staffeln($('tbListe'));
+  }
+};
+$('tbDatum').addEventListener('change', () => TB.lade());
+$('tbPferd').addEventListener('change', () => { $('tbNeuFeld').hidden = $('tbPferd').value !== '__neu'; if ($('tbPferd').value === '__neu') $('tbNeu').focus(); else { speicher.schreib('tagebuch.pferd', $('tbPferd').value); TB.lade(); } });
+// Neuer Name: Formular nicht neu aufbauen (sonst gehen Eingaben verloren, wenn man direkt ein Auswahlfeld antippt)
+$('tbNeu').addEventListener('change', () => { const p = TB.pferd(); if (TB.eintraege.some(e => e.datum === $('tbDatum').value && e.pferd === p)) TB.lade(); else if (TB.aktuell) TB.aktuell.pferd = p; });
+$('tbFormular').addEventListener('change', (e) => {
+  const t = e.target, a = TB.aktuell;
+  if (t.dataset.feld) { a.werte[t.dataset.feld] = +t.value; const f = TB_FELDER.find(x => x.id === t.dataset.feld); if (!(+t.value) || (f.neutral || []).includes(+t.value)) { delete a.beine[f.id]; delete a.grad[f.id]; } TB.zeichneFormular(); $('tb_' + t.dataset.feld)?.focus(); }
+  else if (t.dataset.bein) a.beine[t.dataset.bein] = [...document.querySelectorAll(`[data-bein="${t.dataset.bein}"]:checked`)].map(x => x.value);
+  else if (t.dataset.grad) a.grad[t.dataset.grad] = +t.value;
+  else if (t.dataset.vital) {   // nicht neu aufbauen: Fokus wandert gerade ins nächste Feld
+    const id = t.dataset.vital, v = parseFloat(t.value.replace(',', '.')); if (Number.isFinite(v)) a.vital[id] = v; else delete a.vital[id];
+    const d = TB_VITAL.find(q => q.id === id), p = RW.regeln.find(r => r.id === d.regel)?.parameter;
+    document.querySelector(`[data-vital-status="${id}"]`).hidden = !(Number.isFinite(v) && p && (v < p.min || v > p.max));
+  }
+  const n = Tagebuch.befunde(a, RW).length; $('tbStatus').textContent = n ? `${n} Auffälligkeit${n > 1 ? 'en' : ''}` : 'alles unauffällig';
+});
+$('tbEreignisse').addEventListener('change', () => { TB.aktuell.ereignisse = [...document.querySelectorAll('[data-ereignis]:checked')].map(x => x.value); });
+$('tbNotiz').addEventListener('input', () => { TB.aktuell.notiz = $('tbNotiz').value; });
+$('tbAllesNormal').addEventListener('click', () => { const a = TB.aktuell; for (const f of TB_FELDER) if (!f.info) a.werte[f.id] = 0; a.beine = {}; a.grad = {}; TB.zeichneFormular(); $('tbHinweis').textContent = 'Alle Beobachtungen auf „unauffällig“ gesetzt.'; });
+$('tbWieLetzt').addEventListener('click', () => {
+  const p = TB.pferd(), d = $('tbDatum').value, v = TB.eintraege.find(e => e.pferd === p && e.datum < d);
+  if (!v) { $('tbHinweis').textContent = 'Kein früherer Eintrag für dieses Pferd.'; return; }
+  Object.assign(TB.aktuell, JSON.parse(JSON.stringify({ werte: v.werte, beine: v.beine, grad: v.grad })), { vital: {}, ereignisse: [], notiz: '' });
+  TB.zeichneFormular(); $('tbHinweis').textContent = `Auswahl vom ${new Date(v.datum + 'T12:00').toLocaleDateString('de-DE')} übernommen (ohne Vitalwerte, Ereignisse, Notiz).`;
+});
+$('tbSpeichern').addEventListener('click', () => {
+  const p = TB.pferd(); if (!p) { $('tbStatus').textContent = 'Bitte ein Pferd auswählen oder eingeben.'; return; }
+  const a = TB.aktuell; a.pferd = p; a.datum = $('tbDatum').value || TB.heute(); a.notiz = $('tbNotiz').value; a.geaendert = new Date().toISOString();
+  TB.eintraege = TB.eintraege.filter(e => !(e.datum === a.datum && e.pferd === a.pferd)); TB.eintraege.push(JSON.parse(JSON.stringify(a))); TB.speichereListe();
+  speicher.schreib('pferde', [...new Set([...speicher.lies('pferde', []), p])]); speicher.schreib('tagebuch.pferd', p);
+  TB.fuellePferde(); $('tbPferd').value = p; $('tbNeuFeld').hidden = true; TB.lade();
+  $('tbSpeichern').textContent = 'Gespeichert ✓'; setTimeout(() => $('tbSpeichern').textContent = 'Eintrag speichern', 2000);
+  protokoll(`Tagebuch: ${p}, ${a.datum} gespeichert`);
+});
+$('tbLoeschen').addEventListener('gehalten', () => { const a = TB.aktuell; TB.eintraege = TB.eintraege.filter(e => !(e.datum === a.datum && e.pferd === a.pferd)); TB.speichereListe(); TB.lade(); protokoll(`Tagebuch: Eintrag ${a.pferd}, ${a.datum} gelöscht`); });
+$('tbFilter').addEventListener('change', () => TB.zeichneListe());
+$('tbListe').addEventListener('click', (e) => { const b = e.target.closest('[data-tb]'); if (!b) return; const x = TB.eintraege.find(q => q.id === b.dataset.tb); if (!x) return;
+  $('tbDatum').value = x.datum; if (![...$('tbPferd').options].some(o => o.value === x.pferd)) TB.fuellePferde(); $('tbPferd').value = x.pferd; $('tbNeuFeld').hidden = true; TB.lade(); $('inhalt').scrollIntoView({ behavior: 'smooth' }); });
+$('tbExportCsv').addEventListener('click', () => {
+  const kopf = ['Datum', 'Pferd', ...TB_FELDER.map(f => f.name), ...TB_VITAL.map(v => `${v.name} (${v.einheit})`), 'Ereignisse', 'Auffälligkeiten', 'Notiz'];
+  const zeilen = TB.eintraege.map(e => [e.datum, e.pferd, ...TB_FELDER.map(f => f.optionen[e.werte[f.id] ?? 0] + ((e.beine[f.id] || []).length ? ' (' + e.beine[f.id].join(', ') + ')' : '') + (e.grad[f.id] ? ', Grad ' + e.grad[f.id] : '')), ...TB_VITAL.map(v => Number.isFinite(e.vital[v.id]) ? String(e.vital[v.id]).replace('.', ',') : ''), e.ereignisse.join(', '), Tagebuch.befunde(e, RW).length, (e.notiz || '').replace(/[\n;]/g, ' ')].map(x => `"${String(x).replace(/"/g, '""')}"`).join(';'));
+  herunterladen(`gangbild_tagebuch_${TB.heute()}.csv`, '﻿' + [kopf.join(';'), ...zeilen].join('\n'), 'text/csv');
+});
+$('tbExportJson').addEventListener('click', () => herunterladen(`gangbild_tagebuch_${TB.heute()}.json`, JSON.stringify({ version: VERSION, tagebuch: TB.eintraege }, null, 1), 'application/json'));
+$('tbImport').addEventListener('change', async (e) => { try { const d = JSON.parse(await e.target.files[0].text()); const neu = (d.tagebuch || []).filter(x => x.datum && x.pferd && !TB.eintraege.some(y => y.datum === x.datum && y.pferd === x.pferd)); TB.eintraege.push(...neu); TB.speichereListe(); TB.oeffne(); protokoll(`Tagebuch: ${neu.length} Einträge geladen`); } catch (err) { protokoll('Tagebuch-Import fehlgeschlagen: ' + err.message, 'fehler'); } });
+
 // ---------- R21: Halten-Knöpfe (Maus, Touch, Tastatur) ----------
 (() => {
   let ziel = null, timer = null;
@@ -1879,7 +2130,7 @@ wendeReiterAn();
 initOberflaeche();
 requestAnimationFrame(setzeIndikatoren);
 pruefeUpdate();
-window.App = { G, BOX, Gang, zeige, werteAus, MESS: () => MESS, VERSION, setzeTheme };
+window.App = { TB,  G, BOX, Gang, zeige, werteAus, MESS: () => MESS, VERSION, setzeTheme };
 
 </script>
 </body>
