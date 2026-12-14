@@ -210,8 +210,9 @@
 
     <!-- ===================== TAGEBUCH ===================== -->
     <section id="ansicht-tagebuch" class="ansicht" aria-labelledby="t-tb" hidden>
-      <div class="seite-kopf"><h1 id="t-tb">Tagebuch</h1><p class="gedimmt">Tägliche Beobachtungen per Auswahl festhalten. Vorausgewählt ist jeweils „unauffällig“ – nur Abweichungen ändern.</p></div>
-      <div class="karte">
+      <div class="seite-kopf"><h1 id="t-tb">Tagebuch</h1><p class="gedimmt">Tägliche Beobachtungen per Auswahl festhalten. Vorausgewählt ist jeweils „unauffällig“ – nur Abweichungen ändern.</p><div class="zeile"><button class="knopf leise" id="tbAlleKlapp" type="button">Alle einklappen</button></div></div>
+      <details class="karte aufklapp-karte" data-klapp="kopf">
+        <summary><h2>Pferd und Datum</h2><span class="klein gedimmt karte-zusatz" id="tbKopfZusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
         <div class="raster">
           <label class="feld">Datum<input type="date" id="tbDatum"></label>
           <label class="feld">Pferd<select id="tbPferd"></select></label>
@@ -223,30 +224,32 @@
           <button class="knopf leise" id="tbZuAnpassen">Felder anpassen</button>
           <span class="klein gedimmt" id="tbHinweis"></span>
         </div>
-      </div>
+      </details>
       <div id="tbFormular" class="ansicht" style="animation:none"></div>
-      <div class="karte">
-        <label class="feld"><span style="font-size:16px;font-weight:600">Notiz</span><textarea id="tbNotiz" rows="3" placeholder="Freitext, z. B. Futtermenge, Beobachtung, Befund des Tierarztes"></textarea></label>
-      </div>
-      <div class="karte" id="tbBilderKarte">
-        <div class="karte-kopf"><h2>Bilder</h2><span class="klein gedimmt" id="tbBildZaehler"></span></div>
+      <details class="karte aufklapp-karte" data-klapp="notiz">
+        <summary><h2>Notiz</h2><span class="klein gedimmt karte-zusatz" id="tbNotizZusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <label class="feld"><span class="versteckt">Notiz</span><textarea id="tbNotiz" rows="3" placeholder="Freitext, z. B. Futtermenge, Beobachtung, Befund des Tierarztes"></textarea></label>
+      </details>
+      <details class="karte aufklapp-karte" id="tbBilderKarte" data-klapp="medien">
+        <summary><h2>Fotos und Videos</h2><span class="klein gedimmt karte-zusatz" id="tbBildZaehler"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
         <label class="ablage" id="tbAblage" for="tbBildDatei">
-          <input class="versteckt" type="file" id="tbBildDatei" accept="image/*" multiple>
+          <input class="versteckt" type="file" id="tbBildDatei" accept="image/*,video/*" multiple>
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg>
-          <span class="ablage-titel" id="tbAblageTitel">Bilder auswählen oder hierher ziehen</span>
-          <span class="klein gedimmt" id="tbAblageText">JPG, PNG, HEIC · werden automatisch verkleinert</span>
+          <span class="ablage-titel" id="tbAblageTitel">Fotos oder Videos auswählen oder hierher ziehen</span>
+          <span class="klein gedimmt" id="tbAblageText">Fotos werden verkleinert · Videos bleiben im Original</span>
         </label>
-        <div class="zeile"><label class="knopf" for="tbKamera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto aufnehmen</label><input class="versteckt" type="file" id="tbKamera" accept="image/*" capture="environment"></div>
+        <div class="zeile"><label class="knopf" for="tbKamera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto aufnehmen</label><input class="versteckt" type="file" id="tbKamera" accept="image/*" capture="environment"><label class="knopf" for="tbVideoKamera"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>Video aufnehmen</label><input class="versteckt" type="file" id="tbVideoKamera" accept="video/*" capture="environment"></div>
         <div class="spuren" id="tbSpuren" aria-live="polite"></div>
         <ul class="bildraster" id="tbGalerie"></ul>
-      </div>
-      <div class="karte" id="tbAuto" hidden></div>
+      </details>
+      <details class="karte aufklapp-karte" id="tbAuto" data-klapp="auto" hidden></details>
       <div class="zeile"><button class="knopf primaer" id="tbSpeichern">Eintrag speichern</button><button class="knopf leise halten" id="tbLoeschen" hidden title="Zum Löschen 1 s halten">Eintrag löschen (halten)</button><span class="klein gedimmt" id="tbStatus"></span></div>
-      <div class="karte">
-        <div class="karte-kopf"><h2>Einträge</h2><label class="feld" style="flex-direction:row;align-items:center;gap:8px">Pferd<select id="tbFilter"></select></label></div>
+      <details class="karte aufklapp-karte" data-klapp="liste">
+        <summary><h2>Einträge</h2><span class="klein gedimmt karte-zusatz" id="tbListeZusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <label class="feld" style="flex-direction:row;align-items:center;gap:8px">Pferd<select id="tbFilter"></select></label>
         <ul class="tb-liste" id="tbListe"></ul>
-        <div class="zeile"><button class="knopf" id="tbExportCsv">Als CSV exportieren</button><button class="knopf" id="tbExportJson">Sicherung mit Bildern (JSON)</button><label class="knopf" for="tbImport">Sicherung laden</label><input class="versteckt" type="file" id="tbImport" accept="application/json"></div>
-      </div>
+        <div class="zeile"><button class="knopf" id="tbExportCsv">Als CSV exportieren</button><button class="knopf" id="tbExportJson">Sicherung mit Fotos und Videos</button><label class="knopf" for="tbImport">Sicherung laden</label><input class="versteckt" type="file" id="tbImport" accept=".gangbild,application/json,.json"></div>
+      </details>
     </section>
 
     <!-- ===================== EINSTELLUNGEN ===================== -->
@@ -266,11 +269,11 @@
       </details>
     </section>
 
-    <dialog class="lichtbox" id="bildDialog" aria-label="Bild">
+    <dialog class="lichtbox" id="bildDialog" aria-label="Foto oder Video">
       <form method="dialog" class="lichtbox-kopf"><span class="klein gedimmt" id="bildDetails"></span><button class="knopf leise" value="zu" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
-      <img id="bildGross" alt="">
+      <img id="bildGross" alt=""><video id="videoGross" controls playsinline preload="metadata" hidden></video>
       <label class="feld">Bildunterschrift<input type="text" id="bildText" autocomplete="off" placeholder="z. B. Schwellung Fessel VL"></label>
-      <div class="zeile"><button class="knopf" id="bildLaden">Herunterladen</button><button class="knopf leise halten" id="bildLoeschen" title="Zum Löschen 1 s halten">Bild löschen (halten)</button></div>
+      <div class="zeile"><button class="knopf" id="bildLaden">Herunterladen</button><button class="knopf leise halten" id="bildLoeschen" title="Zum Löschen 1 s halten">Löschen (halten)</button></div>
     </dialog>
     <p class="fuss" id="fuss">Gangbild · <span id="versionAnzeige"></span> · kein Ersatz für die tierärztliche Untersuchung</p>
   </div>

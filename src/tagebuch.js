@@ -72,13 +72,13 @@ const Tagebuch = {
   alleFelder(modell) { return modell.flatMap(g => g.felder.map(f => ({ ...f, info: g.info }))); },
 
   leer(datum, pferd, modell) {
-    const e = { id: 't' + Date.now(), datum, pferd, werte: {}, texte: {}, stati: {}, beine: {}, grad: {}, vital: {}, ereignisse: [], notiz: '' };
+    const e = { id: 't' + Date.now(), datum, pferd, werte: {}, texte: {}, stati: {}, beine: {}, grad: {}, vital: {}, ereignisse: [], details: {}, notiz: '' };
     for (const f of Tagebuch.alleFelder(modell)) if (f.typ === 'auswahl') e.werte[f.id] = 'b0';
     return e;
   },
   // Alte Einträge (Index statt ID) umstellen
   migriere(e) {
-    e.werte = e.werte || {}; e.texte = e.texte || {}; e.stati = e.stati || {}; e.beine = e.beine || {}; e.grad = e.grad || {}; e.vital = e.vital || {}; e.ereignisse = e.ereignisse || [];
+    e.werte = e.werte || {}; e.texte = e.texte || {}; e.stati = e.stati || {}; e.beine = e.beine || {}; e.grad = e.grad || {}; e.vital = e.vital || {}; e.ereignisse = e.ereignisse || []; e.details = e.details || {};
     for (const k of Object.keys(e.werte)) if (typeof e.werte[k] === 'number') e.werte[k] = 'b' + e.werte[k];
     return e;
   },
@@ -102,4 +102,99 @@ const Tagebuch = {
     }
     return out;
   }
+};
+
+// ------------------------------------------------------------
+// Kontextmenüs zu den Ereignissen („Besonderes heute“)
+// Feldtypen: liste = Freitext mit Vorschlägen (Vorwahl + früher Eingetragenes; pool = gemeinsamer Vorrat),
+// auswahl = feste Liste, mehrfach = Chips, datum, text = längerer Freitext.
+// ------------------------------------------------------------
+const TB_EREIGNIS_DETAILS = {
+  'Hufschmied': [
+    { id: 'wer', name: 'Hufschmied', typ: 'liste', pool: 'hufschmied', platz: 'Name' },
+    { id: 'arbeit', name: 'Arbeit', typ: 'mehrfach', optionen: ['Ausschneiden (barhuf)', 'Beschlag vorne', 'Beschlag rundum', 'Eisen neu aufgenagelt', 'Orthopädischer Beschlag', 'Klebebeschlag', 'Hufschuhe angepasst'] },
+    { id: 'befund', name: 'Befund / Hinweis', typ: 'text', platz: 'z. B. Strahl ausgeschnitten, Zehe gekürzt' },
+    { id: 'naechster', name: 'Nächster Termin', typ: 'datum' }
+  ],
+  'Tierarzt': [
+    { id: 'wer', name: 'Tierarzt / Praxis', typ: 'liste', pool: 'tierarzt', platz: 'Name oder Praxis' },
+    { id: 'anlass', name: 'Anlass', typ: 'auswahl', optionen: ['Routinekontrolle', 'Lahmheit', 'Kolik', 'Verletzung / Wunde', 'Atemwege', 'Haut', 'Augen', 'Fieber', 'Ankaufsuntersuchung', 'Nachkontrolle', 'Notfall'] },
+    { id: 'befund', name: 'Diagnose / Befund', typ: 'text' },
+    { id: 'behandlung', name: 'Behandlung', typ: 'text', platz: 'z. B. Röntgen, Spritze, Verband' },
+    { id: 'kontrolle', name: 'Kontrolltermin', typ: 'datum' }
+  ],
+  'Entwurmung': [
+    { id: 'mittel', name: 'Wirkstoff / Präparat', typ: 'liste', pool: 'wurmmittel', vorwahl: ['Ivermectin', 'Moxidectin', 'Pyrantel', 'Ivermectin + Praziquantel', 'Moxidectin + Praziquantel', 'Fenbendazol'] },
+    { id: 'kotprobe', name: 'Kotprobe vorher', typ: 'auswahl', optionen: ['keine', 'negativ', 'positiv – Strongyliden', 'positiv – Spulwürmer', 'positiv – Bandwürmer'] },
+    { id: 'epg', name: 'Eier pro Gramm (EpG)', typ: 'zahl' },
+    { id: 'naechste', name: 'Nächste Kotprobe', typ: 'datum' }
+  ],
+  'Impfung': [
+    { id: 'gegen', name: 'Geimpft gegen', typ: 'mehrfach', optionen: ['Influenza', 'Tetanus', 'Herpes (EHV-1/4)', 'Tollwut', 'West-Nil-Virus', 'Druse'] },
+    { id: 'art', name: 'Art', typ: 'auswahl', optionen: ['Wiederholungsimpfung', 'Grundimmunisierung – 1.', 'Grundimmunisierung – 2.', 'Grundimmunisierung – 3.'] },
+    { id: 'impfstoff', name: 'Impfstoff', typ: 'liste', pool: 'impfstoff', platz: 'Name laut Impfpass' },
+    { id: 'wer', name: 'Tierarzt', typ: 'liste', pool: 'tierarzt' },
+    { id: 'naechste', name: 'Nächste Impfung', typ: 'datum' }
+  ],
+  'Zahnarzt': [
+    { id: 'wer', name: 'Behandler', typ: 'liste', pool: 'zahnarzt' },
+    { id: 'massnahme', name: 'Maßnahme', typ: 'mehrfach', optionen: ['Kontrolle', 'Haken / Kanten geraspelt', 'Wolfszahn entfernt', 'Zahn gezogen', 'Röntgen'] },
+    { id: 'sediert', name: 'Sediert', typ: 'auswahl', optionen: ['nein', 'ja'] },
+    { id: 'befund', name: 'Befund', typ: 'text' },
+    { id: 'naechste', name: 'Nächste Kontrolle', typ: 'datum' }
+  ],
+  'Physio / Osteopath': [
+    { id: 'wer', name: 'Behandler', typ: 'liste', pool: 'therapeut' },
+    { id: 'art', name: 'Behandlung', typ: 'mehrfach', optionen: ['Physiotherapie', 'Osteopathie', 'Chiropraktik', 'Massage', 'Akupunktur', 'Lasertherapie', 'Kinesio-Tape'] },
+    { id: 'region', name: 'Behandelte Region', typ: 'mehrfach', optionen: ['Genick', 'Hals', 'Widerrist', 'Rücken', 'Lende / ISG', 'Becken', 'Schulter', 'Vorderbeine', 'Hinterbeine'] },
+    { id: 'befund', name: 'Befund / Trainingsempfehlung', typ: 'text' },
+    { id: 'naechster', name: 'Nächster Termin', typ: 'datum' }
+  ],
+  'Sattler': [
+    { id: 'wer', name: 'Sattler', typ: 'liste', pool: 'sattler' },
+    { id: 'massnahme', name: 'Maßnahme', typ: 'mehrfach', optionen: ['Sattelkontrolle', 'Polster angepasst', 'Kammer geändert', 'Neuer Sattel', 'Probesattel', 'Unterlage geändert'] },
+    { id: 'sattel', name: 'Sattel', typ: 'liste', pool: 'sattel' },
+    { id: 'befund', name: 'Befund', typ: 'text' },
+    { id: 'naechste', name: 'Nächste Kontrolle', typ: 'datum' }
+  ],
+  'Medikament': [
+    { id: 'mittel', name: 'Medikament / Wirkstoff', typ: 'liste', pool: 'medikament', vorwahl: ['Phenylbutazon', 'Meloxicam', 'Flunixin', 'Metamizol', 'Butylscopolamin', 'Omeprazol', 'Dexamethason', 'Prednisolon', 'Antibiotikum', 'Wundsalbe', 'Augensalbe', 'Hufsalbe / Huföl'] },
+    { id: 'dosis', name: 'Dosis', typ: 'text', platz: 'z. B. 10 ml, 2× täglich' },
+    { id: 'gabe', name: 'Gabe', typ: 'auswahl', optionen: ['oral (Futter / Paste)', 'Spritze i.v.', 'Spritze i.m.', 'äußerlich', 'ins Auge', 'Inhalation'] },
+    { id: 'bis', name: 'Gabe bis', typ: 'datum' },
+    { id: 'wer', name: 'Verordnet von', typ: 'liste', pool: 'tierarzt' },
+    { id: 'karenz', name: 'Karenz bis (Turnier)', typ: 'datum', hinweis: 'Frist laut Tierarzt / Regelwerk eintragen' }
+  ],
+  'Futterumstellung': [
+    { id: 'bereich', name: 'Bereich', typ: 'auswahl', optionen: ['Raufutter (Heu / Heulage)', 'Kraftfutter', 'Mineralfutter', 'Zusatzfutter', 'Anweiden / Weidegang', 'Einstreu'] },
+    { id: 'futter', name: 'Neues Futter', typ: 'liste', pool: 'futter' },
+    { id: 'menge', name: 'Menge', typ: 'text', platz: 'z. B. 1 kg pro Tag' },
+    { id: 'umstellung', name: 'Umstellung', typ: 'auswahl', optionen: ['schrittweise', 'sofort'] },
+    { id: 'grund', name: 'Grund', typ: 'text' }
+  ],
+  'Transport / Turnier': [
+    { id: 'art', name: 'Art', typ: 'auswahl', optionen: ['Turnier', 'Lehrgang', 'Ausritt mit Transport', 'Klinik', 'Stallwechsel'] },
+    { id: 'ort', name: 'Ort', typ: 'liste', pool: 'ort' },
+    { id: 'fahrt', name: 'Fahrtdauer', typ: 'text', platz: 'z. B. 1,5 h' },
+    { id: 'verladen', name: 'Verladen', typ: 'auswahl', optionen: ['problemlos', 'zögerlich', 'schwierig'] },
+    { id: 'ergebnis', name: 'Ergebnis / Notiz', typ: 'text' }
+  ]
+};
+const TB_DETAILS_EIGEN = [
+  { id: 'wer', name: 'Durchgeführt von', typ: 'liste', pool: 'person' },
+  { id: 'details', name: 'Details', typ: 'text' }
+];
+Tagebuch.detailFelder = (ev) => TB_EREIGNIS_DETAILS[ev] || TB_DETAILS_EIGEN;
+Tagebuch.detailText = (e, ev) => {
+  const d = (e.details || {})[ev] || {};
+  return Tagebuch.detailFelder(ev).map(f => { let v = d[f.id]; if (Array.isArray(v)) v = v.join(', '); if (v == null || v === '') return '';
+    if (f.typ === 'datum') v = new Date(v + 'T12:00').toLocaleDateString('de-DE'); return (f.typ === 'liste' && f.id !== 'wer') || f.id === 'wer' ? v : `${f.name}: ${v}`; }).filter(Boolean).join(', ');
+};
+// Vorschläge für ein Listenfeld: Vorwahl + alles, was früher in Feldern mit demselben Vorrat eingetragen wurde
+Tagebuch.vorschlaege = (eintraege, feld) => {
+  const pool = feld.pool, gesehen = new Map();
+  for (const e of eintraege) for (const [ev, d] of Object.entries(e.details || {})) for (const f of Tagebuch.detailFelder(ev))
+    if (f.typ === 'liste' && f.pool === pool && typeof d[f.id] === 'string' && d[f.id].trim()) { const v = d[f.id].trim(); gesehen.set(v, (gesehen.get(v) || 0) + 1); }
+  const frueher = [...gesehen.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  return [...new Set([...frueher, ...(feld.vorwahl || [])])];
 };
