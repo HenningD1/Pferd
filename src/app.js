@@ -1,7 +1,7 @@
 // ============================================================
 // APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
 // ============================================================
-const VERSION = 'V02';
+const VERSION = 'V03';
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const speicher = {
@@ -51,6 +51,7 @@ function zeige(ziel) {
 }
 document.querySelectorAll('.eintrag[data-ziel]').forEach(b => b.addEventListener('click', () => zeige(b.dataset.ziel)));
 function setzeLeiste(offen) {
+  if (offen && window.matchMedia('(max-width: 600px)').matches && $('protokollPanel').dataset.offen === 'true') setzePanel(false);
   $('leiste').dataset.offen = String(offen); $('menueKnopf').setAttribute('aria-expanded', String(offen));
   document.body.dataset.leiste = offen ? 'offen' : 'zu'; speicher.schreib('leiste', offen);
   setTimeout(neuZeichnen, 480);
@@ -59,8 +60,21 @@ $('menueKnopf').addEventListener('click', () => setzeLeiste($('leiste').dataset.
 $('messGruppe').querySelector('summary').addEventListener('click', (e) => { if ($('leiste').dataset.offen !== 'true') { e.preventDefault(); setzeLeiste(true); $('messGruppe').open = true; } });
 $('protokollKnopf').addEventListener('click', () => setzePanel($('protokollPanel').dataset.offen !== 'true'));
 $('protokollZu').addEventListener('click', () => setzePanel(false));
-function setzePanel(offen) { $('protokollPanel').dataset.offen = String(offen); $('protokollKnopf').setAttribute('aria-expanded', String(offen)); if (offen) { $('zaehlerFehler').hidden = true; $('protokollZu').focus(); } }
+function setzePanel(offen) { if (offen && window.matchMedia('(max-width: 600px)').matches && $('leiste').dataset.offen === 'true') setzeLeiste(false);
+  $('protokollPanel').dataset.offen = String(offen); $('protokollKnopf').setAttribute('aria-expanded', String(offen)); if (offen) { $('zaehlerFehler').hidden = true; $('protokollZu').focus(); } }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('protokollPanel').dataset.offen === 'true') { setzePanel(false); $('protokollKnopf').focus(); } });
+// Klick/Tippen außerhalb (Regel R49): Panel schließt bei jedem Tipp außerhalb des Panels (auch in der Leiste),
+// die Leiste reduziert sich bei jedem Tipp außerhalb von Leiste und Panel auf die schmale Icon-Leiste.
+let schluckeKlick = false;
+document.addEventListener('pointerdown', (e) => {
+  const imPanel = e.target.closest('#protokollPanel'), inLeiste = e.target.closest('#leiste'), aufPanelKnopf = e.target.closest('#protokollKnopf');
+  const panelOffen = $('protokollPanel').dataset.offen === 'true', leisteOffen = $('leiste').dataset.offen === 'true';
+  const handy = window.matchMedia('(max-width: 600px)').matches;
+  if (panelOffen && !imPanel && !aufPanelKnopf) { setzePanel(false); if (handy && !inLeiste) schluckeKlick = true; }
+  if (leisteOffen && !inLeiste && !imPanel) { setzeLeiste(false); if (handy) schluckeKlick = true; }  // auf dem Handy: dieser Tipp schließt nur
+}, true);
+document.addEventListener('click', (e) => { if (schluckeKlick) { schluckeKlick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('pointercancel', () => { schluckeKlick = false; }, true);
 function setzeTheme(dunkel, merken = true) {
   document.documentElement.dataset.theme = dunkel ? 'dark' : 'light'; $('nachtSchalter').setAttribute('aria-checked', String(dunkel));
   if (merken) speicher.schreib('theme', dunkel ? 'dark' : 'light'); neuZeichnen();
