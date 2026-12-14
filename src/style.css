@@ -245,6 +245,43 @@ textarea { font: inherit; color: var(--text); background: var(--flaeche-tief); b
 .tb-eintrag .details { grid-column: 1 / -1; font-size: 13px; opacity: var(--gedimmt); }
 @media (pointer: coarse) { textarea { font-size: 16px; } input[type="date"] { font-size: 16px; } }
 input[type="date"] { font: inherit; color: var(--text); background: var(--flaeche-tief); border: 1px solid var(--linie-stark); border-radius: var(--r-feld); padding: 9px 10px; min-height: 40px; width: 100%; min-width: 0; }
+/* Aufklappbare Karte (G1 details/summary): Titel links, Klapp-Knopf oben rechts; Chevron dreht 180° (R44), Höhe animiert, Press-Feedback (R12) */
+.aufklapp-karte { gap: 0; }
+.aufklapp-karte > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 36px; border-radius: 8px; -webkit-user-select: none; user-select: none; }
+.aufklapp-karte > summary::-webkit-details-marker { display: none; }
+.aufklapp-karte > summary h2 { flex: 1; }
+.aufklapp-karte > summary:focus-visible { outline: none; }
+.aufklapp-karte > summary:focus-visible .klapp { outline: 2px solid var(--fokus); outline-offset: 2px; }
+.klapp { flex: 0 0 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--linie); background: var(--flaeche-hoch);
+  transition: background-color var(--dauer) var(--ease), transform var(--dauer) var(--ease); }
+.klapp svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--dauer) var(--ease); }
+.aufklapp-karte > summary:hover .klapp { background: oklch(from var(--flaeche-hoch) calc(l - 0.03) c h); }
+:root[data-theme="dark"] .aufklapp-karte > summary:hover .klapp { background: oklch(from var(--flaeche-hoch) calc(l + 0.04) c h); }
+.aufklapp-karte > summary:active .klapp { transform: scale(var(--press)); }
+.aufklapp-karte[open] .klapp svg { transform: rotate(180deg); }
+.aufklapp-karte[open] > summary { margin-bottom: 12px; }
+.aufklapp-karte > :not(summary) + :not(summary) { margin-top: 12px; }
+.sort-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sort-liste .sort-liste { margin: 6px 0 2px 18px; }
+.sort-zeile { position: relative; border-radius: 10px; background: var(--flaeche-hoch); border: 1px solid var(--linie); }
+.sort-zeile .sort-liste .sort-zeile { background: var(--flaeche); }
+.sort-kopf { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 2px 4px 2px 2px; }
+.sort-kopf label { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; font-weight: 500; }
+.sort-kopf label span { overflow-wrap: anywhere; }
+.sort-kopf input[type="checkbox"] { flex: 0 0 18px; }
+.sort-kopf label { flex: 1 1 0; }
+.sort-kopf .marke-status { display: inline-block; margin-left: 6px; vertical-align: 1px; }
+.sort-kopf .knopf { min-width: 36px; min-height: 36px; padding: 6px; justify-content: center; }
+.griff { flex: 0 0 36px; height: 40px; display: grid; place-items: center; cursor: grab; touch-action: none; border-radius: 8px; font-size: 18px; opacity: var(--gedimmt); -webkit-user-select: none; user-select: none; }
+.griff:hover { background: var(--aktiv); }
+.sort-zeile.zieht { z-index: 5; box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); background: var(--flaeche-hoch); }
+.sort-zeile > details { padding: 0 8px 8px 42px; }
+.sort-zeile > details > summary { cursor: pointer; font-size: 13px; opacity: var(--gedimmt); min-height: 32px; display: flex; align-items: center; }
+.sort-zeile.ist-aus > .sort-kopf label span { text-decoration: line-through; opacity: 0.7; }
+.marke-status { font-size: 11px; white-space: nowrap; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--linie); opacity: 0.85; }
+.neu-wert { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.neu-wert input { flex: 1 1 140px; }
+.neu-wert select { flex: 0 1 170px; width: auto; }
 .reiter-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .reiter-zeile { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--flaeche-hoch); border: 1px solid var(--linie); min-height: 48px; }
 .reiter-wahl { flex: 1; display: flex; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; min-height: 40px; }
@@ -305,6 +342,13 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 
 /* ---------- schmale Fenster ---------- */
 @media (max-width: 600px) {
+  .sort-zeile > details { padding: 0 6px 6px 8px; }
+  .sort-liste .sort-liste { margin-left: 4px; }
+  .sort-kopf [data-hoch], .sort-kopf [data-runter] { display: none; }   /* Handy: Verschieben über den Griff ⠿ */
+  .sort-kopf .knopf { min-width: 36px; padding: 4px; }
+  .sort-kopf .marke-status { display: table; margin: 2px 0 0; white-space: normal; }
+  .sort-kopf label { min-width: 0; }
+  .griff { flex-basis: 30px; }
   .leiste { gap: 2px; padding: 10px; }
   .eintrag { min-height: 44px; padding: 8px 10px; }
   .leiste hr { margin: 4px; }

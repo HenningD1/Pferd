@@ -1,7 +1,7 @@
 // ============================================================
 // APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
 // ============================================================
-const VERSION = 'V11';
+const VERSION = 'V12';
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const speicher = {
@@ -46,7 +46,7 @@ function zeige(ziel) {
   if (ziel === 'ergebnis') zeichneErgebnis();
   if (ziel === 'verlauf') zeichneVerlauf();
   if (ziel === 'regeln') zeichneRegeln();
-  if (ziel === 'einstellungen') zeichneReiterEinstellungen();
+  if (ziel === 'einstellungen') { zeichneReiterEinstellungen(); TB.zeichneEditor(); }
   if (ziel === 'tagebuch') TB.oeffne();
   if (window.matchMedia('(max-width: 600px)').matches) setzeLeiste(false);
   $('inhalt').scrollTo?.(0, 0); window.scrollTo(0, 0);
@@ -160,11 +160,11 @@ function wendeReiterAn() {
 }
 function zeichneReiterEinstellungen() {
   const c = leseReiter(), liste = $('reiterListe'); if (!liste) return;
-  const reihenfolge = [...c.reihenfolge, 'messungen'];
-  liste.innerHTML = reihenfolge.map((id, i) => { const name = REITER.find(r => r[0] === id)?.[1] || id, gruppe = id === 'messungen';
-    return `<li class="reiter-zeile"><label class="reiter-wahl"><input type="checkbox" data-sichtbar="${id}" ${c.versteckt.includes(id) ? '' : 'checked'}><span>${esc(name)}</span></label>
-      ${gruppe ? '' : `<span class="reiter-pfeile"><button class="knopf leise" data-hoch="${id}" ${i === 0 ? 'disabled' : ''} aria-label="${esc(name)} nach oben">↑</button><button class="knopf leise" data-runter="${id}" ${i === c.reihenfolge.length - 1 ? 'disabled' : ''} aria-label="${esc(name)} nach unten">↓</button></span>`}</li>`; }).join('');
-  staffeln(liste);
+  const ids = [...c.reihenfolge, 'messungen'];
+  liste.innerHTML = ids.map((id, i) => { const name = REITER.find(r => r[0] === id)?.[1] || id, gruppe = id === 'messungen', aus = c.versteckt.includes(id);
+    return `<li class="sort-zeile ${aus ? 'ist-aus' : ''}" data-id="${id}"><div class="sort-kopf">${gruppe ? '<span class="griff" style="visibility:hidden" aria-hidden="true"></span>' : '<span class="griff" title="Ziehen zum Verschieben" aria-hidden="true">⠿</span>'}
+      <label><input type="checkbox" data-sichtbar="${id}" ${aus ? '' : 'checked'}><span>${esc(name)}</span></label>
+      ${gruppe ? '' : `<button class="knopf leise" data-hoch="${id}" ${i === 0 ? 'disabled' : ''} aria-label="${esc(name)} nach oben">↑</button><button class="knopf leise" data-runter="${id}" ${i === c.reihenfolge.length - 1 ? 'disabled' : ''} aria-label="${esc(name)} nach unten">↓</button>`}</div></li>`; }).join('');
 }
 $('reiterListe').addEventListener('change', (e) => {
   const id = e.target.dataset.sichtbar; if (!id) return; const c = leseReiter();
@@ -703,14 +703,15 @@ $('tagWahl').addEventListener('change', zeichneVerlauf);
 // TAGEBUCH-ANSICHT
 // ============================================================
 const TB = {
-  eintraege: speicher.lies('tagebuch', []), aktuell: null,
+  eintraege: speicher.lies('tagebuch', []).map(e => Tagebuch.migriere(e)),
+  anp: { ...Tagebuch.leereAnpassung(), ...speicher.lies('tagebuch.anpassung', {}) },
+  aktuell: null, eigenFeld: null, editorOffen: new Set(speicher.lies('tagebuch.editorOffen', [])),
+  modell() { return Tagebuch.modell(TB.anp); },
+  speichereAnp() { speicher.schreib('tagebuch.anpassung', TB.anp); },
   heute() { return tagSchluessel(Date.now()); },
   pferde() { return [...new Set([...speicher.lies('pferde', []), ...TB.eintraege.map(e => e.pferd), ...MESS.map(m => m.pferd)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')); },
   speichereListe() { TB.eintraege.sort((a, b) => b.datum.localeCompare(a.datum) || a.pferd.localeCompare(b.pferd)); speicher.schreib('tagebuch', TB.eintraege); },
-  oeffne() {
-    if (!$('tbDatum').value) $('tbDatum').value = TB.heute();
-    TB.fuellePferde(); TB.lade(); TB.zeichneListe();
-  },
+  oeffne() { if (!$('tbDatum').value) $('tbDatum').value = TB.heute(); TB.fuellePferde(); TB.lade(); },
   fuellePferde() {
     const p = TB.pferde(), alt = $('tbPferd').value || speicher.lies('tagebuch.pferd', p[0] || '');
     $('tbPferd').innerHTML = p.map(n => `<option>${esc(n)}</option>`).join('') + '<option value="__neu">+ Neues Pferd …</option>';
@@ -718,81 +719,143 @@ const TB = {
     const f = $('tbFilter').value; $('tbFilter').innerHTML = '<option value="">alle</option>' + p.map(n => `<option>${esc(n)}</option>`).join(''); $('tbFilter').value = p.includes(f) ? f : '';
   },
   pferd() { return $('tbPferd').value === '__neu' ? $('tbNeu').value.trim() : $('tbPferd').value; },
-  // Vorhandenen Eintrag (Datum + Pferd) laden oder neuen mit Vorauswahl anlegen
   lade() {
-    const d = $('tbDatum').value, p = TB.pferd();
-    const e = TB.eintraege.find(x => x.datum === d && x.pferd === p);
-    TB.aktuell = e ? JSON.parse(JSON.stringify(e)) : Tagebuch.leer(d, p);
+    const d = $('tbDatum').value, p = TB.pferd(), e = TB.eintraege.find(x => x.datum === d && x.pferd === p);
+    TB.aktuell = e ? JSON.parse(JSON.stringify(e)) : Tagebuch.leer(d, p, TB.modell()); TB.eigenFeld = null;
     $('tbLoeschen').hidden = !e; $('tbHinweis').textContent = e ? 'Vorhandener Eintrag – Änderungen überschreiben ihn.' : 'Neuer Eintrag, alles auf „unauffällig“ vorausgewählt.';
     TB.zeichneFormular(); TB.zeichneAuto(); TB.zeichneListe();
   },
+  zaehle() { const n = Tagebuch.befunde(TB.aktuell, RW, TB.modell()).length; $('tbStatus').textContent = n ? `${n} Auffälligkeit${n > 1 ? 'en' : ''}` : 'alles unauffällig'; },
   zeichneFormular() {
-    const e = TB.aktuell, R = Object.fromEntries(RW.regeln.map(r => [r.id, r.parameter]));
-    const feld = (f) => {
-      const i = e.werte[f.id] ?? 0, abw = !f.info && i > 0 && !(f.neutral || []).includes(i);
+    const e = TB.aktuell, R = Object.fromEntries(RW.regeln.map(r => [r.id, r.parameter])), m = TB.modell();
+    const neuForm = (f) => TB.eigenFeld !== f.id ? '' : `<div class="neu-wert" data-neu-form="${f.id}"><input type="text" data-neu-text="${f.id}" placeholder="Eigener Wert" autocomplete="off">
+      ${f.typ === 'auswahl' && !f.info ? `<select data-neu-status="${f.id}" aria-label="Bewertung"><option value="auffaellig">gilt als auffällig</option><option value="normal">gilt als unauffällig</option><option value="neutral">nicht bewerten</option></select>` : ''}
+      <button class="knopf" data-neu="${f.id}">Hinzufügen</button><button class="knopf leise" data-neu-abbruch="${f.id}">Abbrechen</button></div>`;
+    const auswahl = (f) => {
+      const w = Tagebuch.wahl(e, f), abw = w.status === 'auffaellig';
+      const opts = f.optionen.filter(o => !o.aus || o.id === w.id);
       const beine = f.beine && abw ? `<div class="chips">${TB_BEINE.map(([k, n]) => `<label class="chip" title="${n}"><input type="checkbox" data-bein="${f.id}" value="${k}" ${(e.beine[f.id] || []).includes(k) ? 'checked' : ''}>${k}</label>`).join('')}</div>` : '';
       const grad = f.grad && abw ? `<label class="feld">Lahmheitsgrad (AAEP)<select data-grad="${f.id}">${['–', '1 – kaum sichtbar', '2 – nur unter Bedingungen', '3 – im Trab deutlich', '4 – auch im Schritt', '5 – belastet kaum'].map((t, k) => `<option value="${k}" ${(e.grad[f.id] || 0) == k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : '';
-      return `<div class="feld tb-feld"><span class="kopf"><label for="tb_${f.id}">${f.name}</label>${abw ? '<span class="status warn"><i></i>auffällig</span>' : ''}</span>
-        <select id="tb_${f.id}" data-feld="${f.id}">${f.optionen.map((o, k) => `<option value="${k}" ${k === i ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${beine || grad ? `<div class="tb-zusatz">${beine}${grad}</div>` : ''}</div>`;
+      return `<div class="feld tb-feld"><span class="kopf"><label for="tb_${f.id}">${esc(f.name)}</label>${abw ? '<span class="status warn"><i></i>auffällig</span>' : ''}</span>
+        <select id="tb_${f.id}" data-feld="${f.id}">${opts.map(o => `<option value="${o.id}" ${o.id === w.id ? 'selected' : ''}>${esc(o.text)}</option>`).join('')}${w.id && !opts.some(o => o.id === w.id) ? `<option value="${w.id}" selected>${esc(w.text)}</option>` : ''}<option value="__eigen">+ Eigener Wert …</option></select>
+        ${beine || grad ? `<div class="tb-zusatz">${beine}${grad}</div>` : ''}${neuForm(f)}</div>`;
     };
-    const vital = TB_VITAL.map(v => { const x = e.vital[v.id], p = R[v.regel], abw = Number.isFinite(x) && p && (x < p.min || x > p.max);
-      return `<label class="feld tb-feld"><span class="kopf"><span>${v.name} (${v.einheit})</span><span class="status warn" data-vital-status="${v.id}" ${abw ? '' : 'hidden'}><i></i>auffällig</span></span><input type="text" inputmode="decimal" autocomplete="off" data-vital="${v.id}" value="${Number.isFinite(x) ? String(x).replace('.', ',') : ''}" placeholder="${p ? String(p.min).replace('.', ',') + '–' + String(p.max).replace('.', ',') : ''}"></label>`; }).join('');
-    $('tbFormular').innerHTML = TB_GRUPPEN.map(g => `<div class="karte"><div class="karte-kopf"><h2>${g.titel}</h2></div><div class="raster">${g.felder.map(feld).join('')}</div></div>`).join('')
-      + `<div class="karte"><div class="karte-kopf"><h2>Vitalwerte (optional)</h2><span class="klein gedimmt">Normalbereich in Ruhe, siehe Regelwerk T1–T3</span></div><div class="raster">${vital}</div></div>`;
-    $('tbEreignisse').innerHTML = TB_EREIGNISSE.map(n => `<label class="chip"><input type="checkbox" data-ereignis value="${esc(n)}" ${e.ereignisse.includes(n) ? 'checked' : ''}>${esc(n)}</label>`).join('');
+    const zahl = (f) => { const x = e.vital[f.id], p = R[f.regel], abw = Number.isFinite(x) && p && (x < p.min || x > p.max);
+      return `<label class="feld tb-feld"><span class="kopf"><span>${esc(f.name)} (${f.einheit})</span><span class="status warn" data-vital-status="${f.id}" ${abw ? '' : 'hidden'}><i></i>auffällig</span></span><input type="text" inputmode="decimal" autocomplete="off" data-vital="${f.id}" value="${Number.isFinite(x) ? String(x).replace('.', ',') : ''}" placeholder="${p ? String(p.min).replace('.', ',') + '–' + String(p.max).replace('.', ',') : ''}"></label>`; };
+    const mehrfach = (f) => `<div class="feld tb-feld" style="grid-column:1/-1"><div class="chips">${f.optionen.filter(o => !o.aus || e.ereignisse.includes(o.text)).map(o => `<label class="chip"><input type="checkbox" data-ereignis value="${esc(o.text)}" ${e.ereignisse.includes(o.text) ? 'checked' : ''}>${esc(o.text)}</label>`).join('')}
+      <button class="chip" data-eigen-chip="${f.id}" type="button">+ Eigenes</button></div>${neuForm(f)}</div>`;
+    $('tbFormular').innerHTML = m.filter(g => !g.aus).map(g => { const felder = g.felder.filter(f => !f.aus); if (!felder.length) return '';
+      return `<div class="karte"><div class="karte-kopf"><h2>${esc(g.titel)}</h2>${g.id === 'g_vital' ? '<span class="klein gedimmt">Normalbereich in Ruhe, Regelwerk T1–T3</span>' : ''}</div><div class="raster">${felder.map(f => ({ ...f, info: g.info })).map(f => f.typ === 'zahl' ? zahl(f) : f.typ === 'mehrfach' ? mehrfach(f) : auswahl(f)).join('')}</div></div>`; }).join('');
     $('tbNotiz').value = e.notiz || '';
-    const n = Tagebuch.befunde(e, RW).length; $('tbStatus').textContent = n ? `${n} Auffälligkeit${n > 1 ? 'en' : ''}` : 'alles unauffällig';
+    TB.zaehle();
+    if (TB.eigenFeld) document.querySelector(`[data-neu-text="${TB.eigenFeld}"]`)?.focus();
   },
   zeichneAuto() {
     const d = $('tbDatum').value, p = TB.pferd(), von = new Date(d + 'T00:00').getTime(), bis = von + 86400000;
     const seg = VERLAUF.segmente.filter(x => x.ende > von && x.start < bis), ev = VERLAUF.ereignisse.filter(x => x.t >= von && x.t < bis);
     const min = (z) => Math.round(seg.filter(x => x.z === z).reduce((a, x) => a + Math.min(x.ende, bis) - Math.max(x.start, von), 0) / 60000);
-    const mess = MESS.filter(m => m.pferd === p && tagSchluessel(new Date(m.datum).getTime()) === d);
-    const teile = [];
+    const mess = MESS.filter(m => m.pferd === p && tagSchluessel(new Date(m.datum).getTime()) === d), teile = [];
     if (seg.length) teile.push(`Box: ${min('liegen')} min Liegen, ${min('fressen')} min Fressen, ${ev.filter(x => x.typ === 'hinlegen').length}× hingelegt, ${ev.filter(x => x.typ === 'alarm').length} Alarme`);
-    for (const m of mess) { const b = Gang.bewerte(m.k, RW); teile.push(`Ganganalyse ${m.k.bereich}: ${STATUS[b.status][1]}${b.seite && b.seite !== '?' ? ' (' + (b.seite === 'R' ? 'rechts' : 'links') + ')' : ''}`); }
+    for (const mm of mess) { const b = Gang.bewerte(mm.k, RW); teile.push(`Ganganalyse ${mm.k.bereich}: ${STATUS[b.status][1]}${b.seite && b.seite !== '?' ? ' (' + (b.seite === 'R' ? 'rechts' : 'links') + ')' : ''}`); }
     $('tbAuto').hidden = !teile.length;
     $('tbAuto').innerHTML = `<div class="karte-kopf"><h2>Automatisch erfasst</h2><span class="klein gedimmt">aus Box live und Ganganalyse</span></div><ul class="befunde">${teile.map(t => `<li class="befund">${statusHtml('info')}<div>${esc(t)}</div></li>`).join('')}</ul>`;
   },
   zeichneListe() {
-    const f = $('tbFilter').value, liste = TB.eintraege.filter(e => !f || e.pferd === f).slice(0, 60);
-    $('tbListe').innerHTML = liste.map(e => { const b = Tagebuch.befunde(e, RW);
+    const f = $('tbFilter').value, m = TB.modell(), liste = TB.eintraege.filter(e => !f || e.pferd === f).slice(0, 60);
+    $('tbListe').innerHTML = liste.map(e => { const b = Tagebuch.befunde(e, RW, m);
       const datum = new Date(e.datum + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' });
       const aktiv = TB.aktuell && e.datum === TB.aktuell.datum && e.pferd === TB.aktuell.pferd;
       return `<li><button class="tb-eintrag" data-tb="${e.id}" ${aktiv ? 'aria-current="true"' : ''}><span class="datum">${datum}</span><span>${esc(e.pferd)}</span>${statusHtml(b.length ? 'hinweis' : 'unauffaellig').replace('Hinweis', b.length + ' auffällig')}
         ${b.length || e.ereignisse.length || e.notiz ? `<span class="details">${esc([...b, ...e.ereignisse, e.notiz ? '„' + e.notiz.slice(0, 80) + (e.notiz.length > 80 ? '…' : '') + '“' : ''].filter(Boolean).join(' · '))}</span>` : ''}</button></li>`; }).join('')
       || '<li class="klein gedimmt">Noch keine Einträge.</li>';
     staffeln($('tbListe'));
+  },
+  // Eigenen Wert anlegen (aus Tagebuch oder Editor)
+  neuerWert(fid, text, status) {
+    text = (text || '').trim(); if (!text) return null;
+    const f = Tagebuch.alleFelder(TB.modell()).find(x => x.id === fid); if (!f) return null;
+    const vorhanden = f.optionen.find(o => o.text.toLowerCase() === text.toLowerCase()); if (vorhanden) { if (vorhanden.aus) { TB.anp.optionenAus[fid] = (TB.anp.optionenAus[fid] || []).filter(x => x !== vorhanden.id); TB.speichereAnp(); } return vorhanden; }
+    const st = f.typ === 'mehrfach' || f.info ? 'info' : (status || 'auffaellig');
+    const o = { id: 'c' + Date.now().toString(36), text, status: st };
+    (TB.anp.eigene[fid] ||= []).push(o); TB.speichereAnp(); protokoll(`Tagebuch: eigener Wert „${text}“ bei ${f.name} angelegt`); return o;
+  },
+  // ---------- Editor in den Einstellungen ----------
+  zeichneEditor() {
+    const m = TB.modell(), offen = (k) => TB.editorOffen.has(k) ? 'open' : '';
+    const pfeile = (i, n, name) => `<button class="knopf leise" data-hoch ${i === 0 ? 'disabled' : ''} aria-label="${esc(name)} nach oben">↑</button><button class="knopf leise" data-runter ${i === n - 1 ? 'disabled' : ''} aria-label="${esc(name)} nach unten">↓</button>`;
+    const griff = '<span class="griff" title="Ziehen zum Verschieben" aria-hidden="true">⠿</span>';
+    $('tbEditor').innerHTML = `<ul class="sort-liste" data-ebene="gruppen">${m.map((g, gi) => `
+      <li class="sort-zeile ${g.aus ? 'ist-aus' : ''}" data-id="${g.id}"><div class="sort-kopf">${griff}<label><input type="checkbox" data-aus="gruppe" data-id="${g.id}" ${g.aus ? '' : 'checked'}><span>${esc(g.titel)}</span></label>${pfeile(gi, m.length, g.titel)}</div>
+        <details data-key="g:${g.id}" ${offen('g:' + g.id)}><summary>${g.felder.length} Feld${g.felder.length > 1 ? 'er' : ''}</summary>
+          <ul class="sort-liste" data-ebene="felder" data-gruppe="${g.id}">${g.felder.map((f, fi) => `
+            <li class="sort-zeile ${f.aus ? 'ist-aus' : ''}" data-id="${f.id}"><div class="sort-kopf">${griff}<label><input type="checkbox" data-aus="feld" data-id="${f.id}" ${f.aus ? '' : 'checked'}><span>${esc(f.name)}${f.typ === 'zahl' ? ' <span class="marke-status">Zahl</span>' : ''}</span></label>${pfeile(fi, g.felder.length, f.name)}</div>
+              ${f.optionen ? `<details data-key="f:${f.id}" ${offen('f:' + f.id)}><summary>${f.optionen.length} Werte</summary>
+                <ul class="sort-liste" data-ebene="optionen" data-feld="${f.id}">${f.optionen.map((o, oi) => `
+                  <li class="sort-zeile ${o.aus ? 'ist-aus' : ''}" data-id="${o.id}"><div class="sort-kopf">${griff}<label><input type="checkbox" data-aus="option" data-feld="${f.id}" data-id="${o.id}" ${o.aus ? '' : 'checked'} ${o.id === 'b0' && f.typ === 'auswahl' ? 'disabled title="Vorauswahl bleibt sichtbar"' : ''}><span>${esc(o.text)}<small class="marke-status">${o.eigen ? 'eigen · ' : ''}${TB_STATUS_NAME[o.status]}</small></span></label>${o.eigen ? `<button class="knopf leise halten" data-loesche="${f.id}|${o.id}" title="Zum Löschen 1 s halten" aria-label="${esc(o.text)} löschen (halten)">✕</button>` : ''}${pfeile(oi, f.optionen.length, o.text)}</div></li>`).join('')}
+                </ul>
+                <div class="neu-wert"><input type="text" data-ed-text="${f.id}" placeholder="Eigener Wert" autocomplete="off">${f.typ === 'auswahl' && !g.info ? `<select data-ed-status="${f.id}" aria-label="Bewertung"><option value="auffaellig">gilt als auffällig</option><option value="normal">gilt als unauffällig</option><option value="neutral">nicht bewerten</option></select>` : ''}<button class="knopf" data-ed-neu="${f.id}">Hinzufügen</button></div>
+              </details>` : ''}</li>`).join('')}
+          </ul></details></li>`).join('')}</ul>`;
+    document.querySelectorAll('#tbEditor [data-loesche]').forEach(b => b.addEventListener('gehalten', () => {
+      const [fid, oid] = b.dataset.loesche.split('|'); TB.anp.eigene[fid] = (TB.anp.eigene[fid] || []).filter(o => o.id !== oid);
+      TB.anp.optionen[fid] = (TB.anp.optionen[fid] || []).filter(x => x !== oid); TB.speichereAnp(); TB.nachAnpassung(); protokoll('Tagebuch: eigener Wert gelöscht (bestehende Einträge behalten ihren Text)');
+    }));
+  },
+  nachAnpassung() { TB.zeichneEditor(); if (!$('ansicht-tagebuch').hidden && TB.aktuell) { TB.zeichneFormular(); TB.zeichneListe(); } },
+  // Reihenfolge einer Ebene speichern
+  speichereReihenfolge(ul) {
+    const ids = [...ul.children].map(li => li.dataset.id), eb = ul.dataset.ebene;
+    if (eb === 'gruppen') TB.anp.gruppen = ids; else if (eb === 'felder') TB.anp.felder[ul.dataset.gruppe] = ids; else if (eb === 'optionen') TB.anp.optionen[ul.dataset.feld] = ids;
+    TB.speichereAnp(); TB.nachAnpassung();
   }
 };
+// --- Tagebuch: Bedienung ---
 $('tbDatum').addEventListener('change', () => TB.lade());
 $('tbPferd').addEventListener('change', () => { $('tbNeuFeld').hidden = $('tbPferd').value !== '__neu'; if ($('tbPferd').value === '__neu') $('tbNeu').focus(); else { speicher.schreib('tagebuch.pferd', $('tbPferd').value); TB.lade(); } });
 // Neuer Name: Formular nicht neu aufbauen (sonst gehen Eingaben verloren, wenn man direkt ein Auswahlfeld antippt)
 $('tbNeu').addEventListener('change', () => { const p = TB.pferd(); if (TB.eintraege.some(e => e.datum === $('tbDatum').value && e.pferd === p)) TB.lade(); else if (TB.aktuell) TB.aktuell.pferd = p; });
 $('tbFormular').addEventListener('change', (e) => {
-  const t = e.target, a = TB.aktuell;
-  if (t.dataset.feld) { a.werte[t.dataset.feld] = +t.value; const f = TB_FELDER.find(x => x.id === t.dataset.feld); if (!(+t.value) || (f.neutral || []).includes(+t.value)) { delete a.beine[f.id]; delete a.grad[f.id]; } TB.zeichneFormular(); $('tb_' + t.dataset.feld)?.focus(); }
-  else if (t.dataset.bein) a.beine[t.dataset.bein] = [...document.querySelectorAll(`[data-bein="${t.dataset.bein}"]:checked`)].map(x => x.value);
+  const t = e.target, a = TB.aktuell; if (!a) return;
+  if (t.dataset.feld) {
+    const fid = t.dataset.feld;
+    if (t.value === '__eigen') { TB.eigenFeld = fid; t.value = a.werte[fid] ?? 'b0'; TB.zeichneFormular(); return; }
+    a.werte[fid] = t.value; const f = Tagebuch.alleFelder(TB.modell()).find(x => x.id === fid), w = Tagebuch.wahl(a, f);
+    if (w.status !== 'auffaellig') { delete a.beine[fid]; delete a.grad[fid]; }
+    TB.zeichneFormular(); $('tb_' + fid)?.focus();
+  } else if (t.dataset.bein) a.beine[t.dataset.bein] = [...document.querySelectorAll(`[data-bein="${t.dataset.bein}"]:checked`)].map(x => x.value);
   else if (t.dataset.grad) a.grad[t.dataset.grad] = +t.value;
+  else if (t.dataset.ereignis !== undefined) a.ereignisse = [...document.querySelectorAll('[data-ereignis]:checked')].map(x => x.value);
   else if (t.dataset.vital) {   // nicht neu aufbauen: Fokus wandert gerade ins nächste Feld
     const id = t.dataset.vital, v = parseFloat(t.value.replace(',', '.')); if (Number.isFinite(v)) a.vital[id] = v; else delete a.vital[id];
-    const d = TB_VITAL.find(q => q.id === id), p = RW.regeln.find(r => r.id === d.regel)?.parameter;
+    const d = Tagebuch.alleFelder(TB.modell()).find(q => q.id === id), p = RW.regeln.find(r => r.id === d.regel)?.parameter;
     document.querySelector(`[data-vital-status="${id}"]`).hidden = !(Number.isFinite(v) && p && (v < p.min || v > p.max));
   }
-  const n = Tagebuch.befunde(a, RW).length; $('tbStatus').textContent = n ? `${n} Auffälligkeit${n > 1 ? 'en' : ''}` : 'alles unauffällig';
+  TB.zaehle();
 });
-$('tbEreignisse').addEventListener('change', () => { TB.aktuell.ereignisse = [...document.querySelectorAll('[data-ereignis]:checked')].map(x => x.value); });
-$('tbNotiz').addEventListener('input', () => { TB.aktuell.notiz = $('tbNotiz').value; });
-$('tbAllesNormal').addEventListener('click', () => { const a = TB.aktuell; for (const f of TB_FELDER) if (!f.info) a.werte[f.id] = 0; a.beine = {}; a.grad = {}; TB.zeichneFormular(); $('tbHinweis').textContent = 'Alle Beobachtungen auf „unauffällig“ gesetzt.'; });
+$('tbFormular').addEventListener('click', (e) => {
+  const chip = e.target.closest('[data-eigen-chip]'); if (chip) { TB.eigenFeld = chip.dataset.eigenChip; TB.zeichneFormular(); return; }
+  const ab = e.target.closest('[data-neu-abbruch]'); if (ab) { TB.eigenFeld = null; TB.zeichneFormular(); return; }
+  const neu = e.target.closest('[data-neu]'); if (!neu) return;
+  const fid = neu.dataset.neu, o = TB.neuerWert(fid, document.querySelector(`[data-neu-text="${fid}"]`).value, document.querySelector(`[data-neu-status="${fid}"]`)?.value);
+  if (!o) { document.querySelector(`[data-neu-text="${fid}"]`).focus(); return; }
+  const f = Tagebuch.alleFelder(TB.modell()).find(x => x.id === fid);
+  if (f.typ === 'mehrfach') { if (!TB.aktuell.ereignisse.includes(o.text)) TB.aktuell.ereignisse.push(o.text); } else TB.aktuell.werte[fid] = o.id;
+  TB.eigenFeld = null; TB.zeichneFormular(); TB.zeichneEditor();
+});
+$('tbFormular').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.neuText) { e.preventDefault(); document.querySelector(`[data-neu="${e.target.dataset.neuText}"]`).click(); } if (e.key === 'Escape' && TB.eigenFeld) { TB.eigenFeld = null; TB.zeichneFormular(); } });
+$('tbNotiz').addEventListener('input', () => { if (TB.aktuell) TB.aktuell.notiz = $('tbNotiz').value; });
+$('tbAllesNormal').addEventListener('click', () => { const a = TB.aktuell; for (const f of Tagebuch.alleFelder(TB.modell())) if (f.typ === 'auswahl' && !f.info) a.werte[f.id] = 'b0'; a.beine = {}; a.grad = {}; TB.zeichneFormular(); $('tbHinweis').textContent = 'Alle Beobachtungen auf „unauffällig“ gesetzt.'; });
 $('tbWieLetzt').addEventListener('click', () => {
   const p = TB.pferd(), d = $('tbDatum').value, v = TB.eintraege.find(e => e.pferd === p && e.datum < d);
   if (!v) { $('tbHinweis').textContent = 'Kein früherer Eintrag für dieses Pferd.'; return; }
-  Object.assign(TB.aktuell, JSON.parse(JSON.stringify({ werte: v.werte, beine: v.beine, grad: v.grad })), { vital: {}, ereignisse: [], notiz: '' });
+  Object.assign(TB.aktuell, JSON.parse(JSON.stringify({ werte: v.werte, texte: v.texte, stati: v.stati, beine: v.beine, grad: v.grad })), { vital: {}, ereignisse: [], notiz: '' });
   TB.zeichneFormular(); $('tbHinweis').textContent = `Auswahl vom ${new Date(v.datum + 'T12:00').toLocaleDateString('de-DE')} übernommen (ohne Vitalwerte, Ereignisse, Notiz).`;
 });
+$('tbZuAnpassen').addEventListener('click', () => { zeige('einstellungen'); $('einstTagebuch').open = true; setTimeout(() => $('einstTagebuch').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); });
 $('tbSpeichern').addEventListener('click', () => {
   const p = TB.pferd(); if (!p) { $('tbStatus').textContent = 'Bitte ein Pferd auswählen oder eingeben.'; return; }
-  const a = TB.aktuell; a.pferd = p; a.datum = $('tbDatum').value || TB.heute(); a.notiz = $('tbNotiz').value; a.geaendert = new Date().toISOString();
+  const a = TB.aktuell, m = TB.modell(); a.pferd = p; a.datum = $('tbDatum').value || TB.heute(); a.notiz = $('tbNotiz').value; a.geaendert = new Date().toISOString();
+  for (const f of Tagebuch.alleFelder(m)) if (f.typ === 'auswahl') { const w = Tagebuch.wahl(a, f); a.texte[f.id] = w.text; a.stati[f.id] = w.status; }   // Kopie für später gelöschte Werte
   TB.eintraege = TB.eintraege.filter(e => !(e.datum === a.datum && e.pferd === a.pferd)); TB.eintraege.push(JSON.parse(JSON.stringify(a))); TB.speichereListe();
   speicher.schreib('pferde', [...new Set([...speicher.lies('pferde', []), p])]); speicher.schreib('tagebuch.pferd', p);
   TB.fuellePferde(); $('tbPferd').value = p; $('tbNeuFeld').hidden = true; TB.lade();
@@ -804,12 +867,72 @@ $('tbFilter').addEventListener('change', () => TB.zeichneListe());
 $('tbListe').addEventListener('click', (e) => { const b = e.target.closest('[data-tb]'); if (!b) return; const x = TB.eintraege.find(q => q.id === b.dataset.tb); if (!x) return;
   $('tbDatum').value = x.datum; if (![...$('tbPferd').options].some(o => o.value === x.pferd)) TB.fuellePferde(); $('tbPferd').value = x.pferd; $('tbNeuFeld').hidden = true; TB.lade(); $('inhalt').scrollIntoView({ behavior: 'smooth' }); });
 $('tbExportCsv').addEventListener('click', () => {
-  const kopf = ['Datum', 'Pferd', ...TB_FELDER.map(f => f.name), ...TB_VITAL.map(v => `${v.name} (${v.einheit})`), 'Ereignisse', 'Auffälligkeiten', 'Notiz'];
-  const zeilen = TB.eintraege.map(e => [e.datum, e.pferd, ...TB_FELDER.map(f => f.optionen[e.werte[f.id] ?? 0] + ((e.beine[f.id] || []).length ? ' (' + e.beine[f.id].join(', ') + ')' : '') + (e.grad[f.id] ? ', Grad ' + e.grad[f.id] : '')), ...TB_VITAL.map(v => Number.isFinite(e.vital[v.id]) ? String(e.vital[v.id]).replace('.', ',') : ''), e.ereignisse.join(', '), Tagebuch.befunde(e, RW).length, (e.notiz || '').replace(/[\n;]/g, ' ')].map(x => `"${String(x).replace(/"/g, '""')}"`).join(';'));
+  const felder = Tagebuch.alleFelder(TB.modell()), m = TB.modell();
+  const kopf = ['Datum', 'Pferd', ...felder.filter(f => f.typ !== 'mehrfach').map(f => f.typ === 'zahl' ? `${f.name} (${f.einheit})` : f.name), 'Ereignisse', 'Auffälligkeiten', 'Notiz'];
+  const zeilen = TB.eintraege.map(e => [e.datum, e.pferd, ...felder.filter(f => f.typ !== 'mehrfach').map(f => f.typ === 'zahl' ? (Number.isFinite(e.vital[f.id]) ? String(e.vital[f.id]).replace('.', ',') : '') : Tagebuch.wahl(e, f).text + ((e.beine[f.id] || []).length ? ' (' + e.beine[f.id].join(', ') + ')' : '') + (e.grad[f.id] ? ', Grad ' + e.grad[f.id] : '')), e.ereignisse.join(', '), Tagebuch.befunde(e, RW, m).length, (e.notiz || '').replace(/[\n;]/g, ' ')].map(x => `"${String(x).replace(/"/g, '""')}"`).join(';'));
   herunterladen(`gangbild_tagebuch_${TB.heute()}.csv`, '﻿' + [kopf.join(';'), ...zeilen].join('\n'), 'text/csv');
 });
-$('tbExportJson').addEventListener('click', () => herunterladen(`gangbild_tagebuch_${TB.heute()}.json`, JSON.stringify({ version: VERSION, tagebuch: TB.eintraege }, null, 1), 'application/json'));
-$('tbImport').addEventListener('change', async (e) => { try { const d = JSON.parse(await e.target.files[0].text()); const neu = (d.tagebuch || []).filter(x => x.datum && x.pferd && !TB.eintraege.some(y => y.datum === x.datum && y.pferd === x.pferd)); TB.eintraege.push(...neu); TB.speichereListe(); TB.oeffne(); protokoll(`Tagebuch: ${neu.length} Einträge geladen`); } catch (err) { protokoll('Tagebuch-Import fehlgeschlagen: ' + err.message, 'fehler'); } });
+$('tbExportJson').addEventListener('click', () => herunterladen(`gangbild_tagebuch_${TB.heute()}.json`, JSON.stringify({ version: VERSION, tagebuch: TB.eintraege, anpassung: TB.anp }, null, 1), 'application/json'));
+$('tbImport').addEventListener('change', async (e) => { try { const d = JSON.parse(await e.target.files[0].text()); const neu = (d.tagebuch || []).filter(x => x.datum && x.pferd && !TB.eintraege.some(y => y.datum === x.datum && y.pferd === x.pferd)).map(x => Tagebuch.migriere(x));
+  TB.eintraege.push(...neu); if (d.anpassung) for (const [fid, liste] of Object.entries(d.anpassung.eigene || {})) for (const o of liste) if (!(TB.anp.eigene[fid] ||= []).some(x => x.id === o.id)) TB.anp.eigene[fid].push(o);
+  TB.speichereAnp(); TB.speichereListe(); TB.oeffne(); TB.zeichneEditor(); protokoll(`Tagebuch: ${neu.length} Einträge geladen`); } catch (err) { protokoll('Tagebuch-Import fehlgeschlagen: ' + err.message, 'fehler'); } });
+
+// --- Tagebuch: Editor (Einstellungen) ---
+$('tbEditor').addEventListener('toggle', (e) => { const k = e.target.dataset?.key; if (!k) return; if (e.target.open) TB.editorOffen.add(k); else TB.editorOffen.delete(k); speicher.schreib('tagebuch.editorOffen', [...TB.editorOffen]); }, true);
+$('tbEditor').addEventListener('change', (e) => {
+  const t = e.target, art = t.dataset.aus; if (!art) return; const id = t.dataset.id, an = t.checked;
+  const umschalten = (liste) => an ? liste.filter(x => x !== id) : [...new Set([...liste, id])];
+  if (art === 'gruppe') TB.anp.gruppenAus = umschalten(TB.anp.gruppenAus);
+  else if (art === 'feld') TB.anp.felderAus = umschalten(TB.anp.felderAus);
+  else if (art === 'option') TB.anp.optionenAus[t.dataset.feld] = umschalten(TB.anp.optionenAus[t.dataset.feld] || []);
+  TB.speichereAnp(); TB.nachAnpassung();
+});
+$('tbEditor').addEventListener('click', (e) => {
+  const neu = e.target.closest('[data-ed-neu]');
+  if (neu) { const fid = neu.dataset.edNeu, o = TB.neuerWert(fid, document.querySelector(`[data-ed-text="${fid}"]`).value, document.querySelector(`[data-ed-status="${fid}"]`)?.value); if (o) { TB.editorOffen.add('f:' + fid); TB.nachAnpassung(); document.querySelector(`[data-ed-text="${fid}"]`)?.focus(); } return; }
+  const k = e.target.closest('[data-hoch], [data-runter]'); if (!k) return;
+  const li = k.closest('.sort-zeile'), ul = li.parentElement;
+  if (k.hasAttribute('data-hoch') && li.previousElementSibling) ul.insertBefore(li, li.previousElementSibling); else if (k.hasAttribute('data-runter') && li.nextElementSibling) ul.insertBefore(li.nextElementSibling, li);
+  const id = li.dataset.id, ebene = ul.dataset.ebene, richtung = k.hasAttribute('data-hoch') ? 'hoch' : 'runter';
+  TB.speichereReihenfolge(ul);
+  document.querySelector(`#tbEditor ul[data-ebene="${ebene}"] > li[data-id="${id}"] > .sort-kopf [data-${richtung}]`)?.focus();
+});
+$('tbEditor').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.edText) { e.preventDefault(); document.querySelector(`[data-ed-neu="${e.target.dataset.edText}"]`).click(); } });
+$('tbAnpassungZurueck').addEventListener('gehalten', () => { TB.anp = { ...Tagebuch.leereAnpassung(), eigene: TB.anp.eigene }; TB.speichereAnp(); TB.nachAnpassung(); protokoll('Tagebuch-Anpassung auf Standard zurückgesetzt'); });
+
+// ---------- Ziehen in Listen mit Griff ⠿ (Einstellungen) – gleiche Bewegung wie in der Leiste (R51) ----------
+function macheSortierbar(container, beiEnde) {
+  let z = null;
+  container.addEventListener('pointerdown', (e) => {
+    const g = e.target.closest('.griff'); if (!g || !container.contains(g) || e.button > 0) return;
+    const li = g.closest('.sort-zeile'); e.preventDefault(); g.setPointerCapture?.(e.pointerId);
+    z = { li, ul: li.parentElement, greif: e.clientY - li.getBoundingClientRect().top, dy: 0 };
+    li.classList.add('zieht'); navigator.vibrate?.(8);
+  });
+  container.addEventListener('pointermove', (e) => {
+    if (!z) return; e.preventDefault();
+    // Am Rand automatisch mitscrollen, damit man auch über lange Listen ziehen kann
+    if (e.clientY < 70) window.scrollBy(0, -14); else if (e.clientY > innerHeight - 70) window.scrollBy(0, 14);
+    const { li, ul } = z, rest = [...ul.children].filter(x => x !== li && x.classList.contains('sort-zeile'));
+    const mitte = e.clientY - z.greif + li.offsetHeight / 2;
+    const ziel = rest.find(x => { const r = x.getBoundingClientRect(); return mitte < r.top + r.height / 2; }) || null;
+    if (ziel !== li.nextElementSibling && !(ziel === null && li === ul.lastElementChild)) {
+      const vorher = new Map(rest.map(x => [x, x.getBoundingClientRect().top]));
+      if (ziel) ul.insertBefore(li, ziel); else ul.append(li);
+      for (const x of rest) { const d = vorher.get(x) - x.getBoundingClientRect().top; if (d) x.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }); }
+    }
+    const nat = li.getBoundingClientRect().top - z.dy; z.dy = e.clientY - z.greif - nat; li.style.transform = `translateY(${z.dy}px) scale(1.02)`;
+  });
+  const ende = () => { if (!z) return; const { li, ul } = z; li.classList.remove('zieht');
+    li.animate([{ transform: li.style.transform || 'none' }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }); li.style.transform = ''; z = null; beiEnde(ul); };
+  ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, ende, true));
+  document.addEventListener('touchmove', (e) => { if (z) e.preventDefault(); }, { passive: false });
+  document.addEventListener('pointermove', (e) => { if (z && !container.contains(e.target)) container.dispatchEvent(new PointerEvent('pointermove', e)); });
+}
+macheSortierbar($('tbEditor'), (ul) => TB.speichereReihenfolge(ul));
+macheSortierbar($('reiterListe'), () => { const c = leseReiter(); speicher.schreib('leiste.reiter', { reihenfolge: [...$('reiterListe').children].map(li => li.dataset.id).filter(id => id !== 'messungen'), versteckt: c.versteckt }); wendeReiterAn(); zeichneReiterEinstellungen(); });
+// Aufklappzustand der Einstellungskarten merken
+document.querySelectorAll('details[data-merken]').forEach(d => { d.open = speicher.lies(d.dataset.merken, d.open); d.addEventListener('toggle', () => speicher.schreib(d.dataset.merken, d.open)); });
 
 // ---------- R21: Halten-Knöpfe (Maus, Touch, Tastatur) ----------
 (() => {

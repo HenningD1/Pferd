@@ -220,14 +220,13 @@
         <div class="zeile">
           <button class="knopf" id="tbAllesNormal">Alles unauffällig</button>
           <button class="knopf" id="tbWieLetzt">Wie letzter Eintrag</button>
+          <button class="knopf leise" id="tbZuAnpassen">Felder anpassen</button>
           <span class="klein gedimmt" id="tbHinweis"></span>
         </div>
       </div>
       <div id="tbFormular" class="ansicht" style="animation:none"></div>
       <div class="karte">
-        <div class="karte-kopf"><h2>Besonderes heute</h2></div>
-        <div class="chips" id="tbEreignisse"></div>
-        <label class="feld">Notiz<textarea id="tbNotiz" rows="3" placeholder="Freitext, z. B. Futtermenge, Beobachtung, Befund des Tierarztes"></textarea></label>
+        <label class="feld"><span style="font-size:16px;font-weight:600">Notiz</span><textarea id="tbNotiz" rows="3" placeholder="Freitext, z. B. Futtermenge, Beobachtung, Befund des Tierarztes"></textarea></label>
       </div>
       <div class="karte" id="tbAuto" hidden></div>
       <div class="zeile"><button class="knopf primaer" id="tbSpeichern">Eintrag speichern</button><button class="knopf leise halten" id="tbLoeschen" hidden title="Zum Löschen 1 s halten">Eintrag löschen (halten)</button><span class="klein gedimmt" id="tbStatus"></span></div>
@@ -240,13 +239,19 @@
 
     <!-- ===================== EINSTELLUNGEN ===================== -->
     <section id="ansicht-einstellungen" class="ansicht" aria-labelledby="t-einst" hidden>
-      <div class="seite-kopf"><h1 id="t-einst">Einstellungen</h1></div>
-      <div class="karte">
-        <div class="karte-kopf"><h2>Seitenleiste</h2></div>
-        <p class="klein gedimmt">Häkchen entfernen blendet einen Reiter aus. Reihenfolge ändern: in der Leiste einen Eintrag gedrückt halten und ziehen (mit der Maus einfach ziehen) – oder hier mit den Pfeilen.</p>
-        <ul class="reiter-liste" id="reiterListe"></ul>
+      <div class="seite-kopf"><h1 id="t-einst">Einstellungen</h1><p class="gedimmt">Karten antippen zum Auf- und Zuklappen.</p></div>
+      <details class="karte aufklapp-karte" id="einstLeiste" data-merken="einst.leiste">
+        <summary><h2>Seitenleiste</h2><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <p class="klein gedimmt">Häkchen entfernen blendet einen Reiter aus. Reihenfolge: am Griff ⠿ ziehen, mit ↑/↓ verschieben oder in der Leiste selbst einen Eintrag gedrückt halten und ziehen.</p>
+        <ul class="sort-liste" id="reiterListe"></ul>
         <div class="zeile"><button class="knopf halten" id="reiterZurueck" title="Zum Zurücksetzen 1 s halten">Standard wiederherstellen (halten)</button></div>
-      </div>
+      </details>
+      <details class="karte aufklapp-karte" id="einstTagebuch" data-merken="einst.tagebuch">
+        <summary><h2>Tagebuch: Kategorien, Felder und Werte</h2><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <p class="klein gedimmt">Am Griff ⠿ ziehen oder mit ↑/↓ verschieben, Häkchen entfernen blendet dauerhaft aus. Kategorien und Felder aufklappen, um ihre Werte zu bearbeiten. Eigene Werte hier oder direkt im Tagebuch über „+ Eigener Wert …“ anlegen. Der erste eingebaute Wert eines Feldes ist die Vorauswahl und bleibt sichtbar.</p>
+        <div id="tbEditor"></div>
+        <div class="zeile"><button class="knopf halten" id="tbAnpassungZurueck" title="Zum Zurücksetzen 1 s halten">Standard wiederherstellen (halten)</button><span class="klein gedimmt">eigene Werte bleiben erhalten und werden wieder eingeblendet</span></div>
+      </details>
     </section>
 
     <p class="fuss" id="fuss">Gangbild · <span id="versionAnzeige"></span> · kein Ersatz für die tierärztliche Untersuchung</p>

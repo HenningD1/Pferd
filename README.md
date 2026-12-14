@@ -4,12 +4,12 @@ Web-App zur Ganganalyse (Lahmheit) und Live-Überwachung der Box (Stehen, Liegen
 
 **App öffnen:** https://henningd1.github.io/pferd/ (nach Aktivierung von GitHub Pages)
 
-Aktuelle Version: **V11** (unten in der App angezeigt).
+Aktuelle Version: **V12** (unten in der App angezeigt).
 
 ## Funktionen
 - **Ganganalyse:** Video vom Vortraben laden, Klebepunkte antippen, Abschnitt auswerten. Von vorn: Kopf (HDmin/HDmax, Vorhand), von hinten: Kruppe (PDmin/PDmax, Hinterhand). Seitenzuordnung über Fesselmarker, Gesamtbewertung mit Kompensationsregeln.
 - **Box live:** USB-Kamera + KI-Modell (COCO-SSD, im Browser) erkennt Stehen, Liegen, Fressen. Alarme per Ton, Browser-Mitteilung und Handy (ntfy, optional E-Mail). Zeitstrahl, Tagesstatistik, Videoclips und Standbilder.
-- **Tagebuch:** tägliche Beobachtungen per Auswahlfeldern (Befinden, Fressen, Kot, Gang, Hufe, Beine, Vitalwerte, Ereignisse), Auffälligkeiten markiert, CSV-Export.
+- **Tagebuch:** tägliche Beobachtungen per Auswahlfeldern (Befinden, Fressen, Kot, Gang, Hufe, Beine, Vitalwerte, Ereignisse), Auffälligkeiten markiert, CSV-Export. Eigene Werte direkt im Auswahlfeld; Kategorien, Felder und Werte in den Einstellungen sortier- und ausblendbar.
 - **Regelwerk:** alle Grenzwerte mit Begründung und Quelle, in der App anpassbar und exportierbar.
 
 ## Aufbau
