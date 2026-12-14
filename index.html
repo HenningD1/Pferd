@@ -1130,7 +1130,7 @@ class BoxLogik {
 // ============================================================
 // APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
 // ============================================================
-const VERSION = 'V07';
+const VERSION = 'V08';
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const speicher = {
@@ -1186,18 +1186,27 @@ function setzeLeiste(offen) {
   setTimeout(neuZeichnen, 480);
 }
 $('menueKnopf').addEventListener('click', () => setzeLeiste($('leiste').dataset.offen !== 'true'));
-// Doppelt irgendwo auf die schmale Leiste tippen/klicken (Symbol oder freie Fläche) öffnet sie ganz (Regel R50).
-// Der erste Tipp wirkt normal (z. B. Seite wechseln), der zweite innerhalb von 600 ms öffnet zusätzlich.
-let letzterTipp = null;
-$('leiste').addEventListener('pointerdown', (e) => { letzterTipp && (letzterTipp.x0 = e.clientX, letzterTipp.y0 = e.clientY); });
-$('leiste').addEventListener('pointerup', (e) => {
-  if (e.target.closest('#menueKnopf, [role="switch"]')) { letzterTipp = null; return; }
-  const jetzt = performance.now();
-  if (letzterTipp && jetzt - letzterTipp.t < 600 && Math.hypot(e.clientX - letzterTipp.x, e.clientY - letzterTipp.y) < 60) {
-    letzterTipp = null; if ($('leiste').dataset.offen !== 'true') setTimeout(() => setzeLeiste(true), 0); return;
-  }
-  letzterTipp = { t: jetzt, x: e.clientX, y: e.clientY };
+// Doppeltipp irgendwo auf die Leiste (Symbol oder freie Fläche) schaltet sie um (Regel R50):
+// war sie vor dem ersten Tipp schmal, geht sie ganz auf; war sie offen, wird sie schmal.
+// Der erste Tipp wirkt normal (z. B. Seite wechseln). Zeitmessung über e.timeStamp, damit eine
+// gerade rechnende Seite den zweiten Tipp nicht „verspätet“. Umgeschaltet wird erst nach dem Klick
+// des Symbols (der auf dem Handy die Leiste schließt), bei freien Flächen über einen kurzen Rückfall-Timer.
+let letzterTipp = null, doppel = null;
+const fuehreDoppelAus = () => { if (!doppel) return; clearTimeout(doppel.timer); const ziel = !doppel.vorher; doppel = null; setzeLeiste(ziel); };
+$('leiste').addEventListener('pointerdown', (e) => {
+  if (e.target.closest('#menueKnopf, [role="switch"]')) return;
+  const neu = !letzterTipp || e.timeStamp - letzterTipp.t > 600;
+  if (neu) letzterTipp = { t: e.timeStamp, x: e.clientX, y: e.clientY, vorher: $('leiste').dataset.offen === 'true', zweiter: false };
+  else letzterTipp.zweiter = true;
 });
+$('leiste').addEventListener('pointerup', (e) => {
+  if (!letzterTipp || !letzterTipp.zweiter) return;
+  const nah = Math.hypot(e.clientX - letzterTipp.x, e.clientY - letzterTipp.y) < 60, schnell = e.timeStamp - letzterTipp.t < 600;
+  const vorher = letzterTipp.vorher; letzterTipp = null;
+  if (!nah || !schnell) return;
+  doppel = { vorher, timer: setTimeout(fuehreDoppelAus, 350) };
+});
+$('leiste').addEventListener('click', () => { if (doppel) fuehreDoppelAus(); });
 $('messGruppe').querySelector('summary').addEventListener('click', (e) => { if ($('leiste').dataset.offen !== 'true') { e.preventDefault(); setzeLeiste(true); $('messGruppe').open = true; } });
 $('protokollKnopf').addEventListener('click', () => setzePanel($('protokollPanel').dataset.offen !== 'true'));
 $('protokollZu').addEventListener('click', () => setzePanel(false));
