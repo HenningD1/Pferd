@@ -97,7 +97,11 @@ a { color: var(--fokus); }
   padding: 12px; display: flex; flex-direction: column; gap: 4px; overflow: hidden auto;
   transition: width var(--t-zustand) var(--ease); }
 .leiste[data-offen="false"] { width: var(--leiste-zu); }
-.leiste, .panel { touch-action: manipulation; }  /* kein Doppeltipp-Zoom von iOS in Leiste und Panel */
+.leiste, .panel { touch-action: manipulation; }
+.leiste .eintrag { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.leiste li[data-reiter] { position: relative; }
+.leiste li.zieht { z-index: 5; }
+.leiste li.zieht > .eintrag { background: var(--flaeche-hoch); box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); cursor: grabbing; }  /* kein Doppeltipp-Zoom von iOS in Leiste und Panel */
 .leiste ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .eintrag { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px;
   padding: 10px; border-radius: var(--r-eintrag); cursor: pointer; font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap;
@@ -219,6 +223,11 @@ input[type="checkbox"] { accent-color: var(--primaer); width: 18px; height: 18px
 .kachel .name { font-size: 12px; font-weight: 500; opacity: var(--gedimmt); }
 
 /* Befunde mit Status (Symbol + Wort + Farbe) */
+.reiter-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.reiter-zeile { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--flaeche-hoch); border: 1px solid var(--linie); min-height: 48px; }
+.reiter-wahl { flex: 1; display: flex; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; min-height: 40px; }
+.reiter-pfeile { display: inline-flex; gap: 2px; }
+.reiter-pfeile .knopf { min-width: 40px; justify-content: center; padding: 8px; }
 .staffel > * { animation: einblenden var(--dauer) var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
 .befunde { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .befund { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 10px; background: var(--flaeche-hoch); border: 1px solid var(--linie); }

@@ -1,7 +1,7 @@
 // ============================================================
 // APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
 // ============================================================
-const VERSION = 'V09';
+const VERSION = 'V10';
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const speicher = {
@@ -39,13 +39,14 @@ function ladeRegelwerk() {
 }
 
 // ---------- Navigation, Leiste, Theme ----------
-const ANSICHTEN = ['gang', 'ergebnis', 'box', 'verlauf', 'regeln', 'anleitung'];
+const ANSICHTEN = ['gang', 'ergebnis', 'box', 'verlauf', 'regeln', 'anleitung', 'einstellungen'];
 function zeige(ziel) {
   for (const a of ANSICHTEN) $('ansicht-' + a).hidden = a !== ziel;
   document.querySelectorAll('.eintrag[data-ziel]').forEach(b => { if (b.dataset.ziel === ziel) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (ziel === 'ergebnis') zeichneErgebnis();
   if (ziel === 'verlauf') zeichneVerlauf();
   if (ziel === 'regeln') zeichneRegeln();
+  if (ziel === 'einstellungen') zeichneReiterEinstellungen();
   if (window.matchMedia('(max-width: 600px)').matches) setzeLeiste(false);
   $('inhalt').scrollTo?.(0, 0); window.scrollTo(0, 0);
 }
@@ -57,38 +58,121 @@ function setzeLeiste(offen) {
   setTimeout(neuZeichnen, 480);
 }
 $('menueKnopf').addEventListener('click', () => setzeLeiste($('leiste').dataset.offen !== 'true'));
-// Doppeltipp irgendwo auf die Leiste (Symbol oder freie Fläche) schaltet sie um (Regel R50):
-// war sie vor dem ersten Tipp schmal, geht sie ganz auf; war sie offen, wird sie schmal.
-// Der erste Tipp wirkt normal (z. B. Seite wechseln). Zeitmessung über e.timeStamp, damit eine
-// gerade rechnende Seite den zweiten Tipp nicht „verspätet“. Umgeschaltet wird erst nach dem Klick
-// des Symbols (der auf dem Handy die Leiste schließt), bei freien Flächen über einen kurzen Rückfall-Timer.
-let letzterTipp = null, doppel = null;
-const fuehreDoppelAus = () => { if (!doppel) return; clearTimeout(doppel.timer); const ziel = !doppel.vorher; doppel = null; setzeLeiste(ziel); };
-let offenBeiTipp = false;
-$('leiste').addEventListener('pointerdown', (e) => {
-  offenBeiTipp = $('leiste').dataset.offen === 'true' && !e.target.closest('#menueKnopf, [role="switch"], .gruppe > summary');
-  if (e.target.closest('#menueKnopf, [role="switch"]')) return;
-  const neu = !letzterTipp || e.timeStamp - letzterTipp.t > 600;
-  if (neu) letzterTipp = { t: e.timeStamp, x: e.clientX, y: e.clientY, vorher: $('leiste').dataset.offen === 'true', zweiter: false };
-  else letzterTipp.zweiter = true;
-});
+// ---------- Tippen auf die Leiste (Regeln R49/R50) ----------
+// Schmale Leiste: Tipp auf freie Fläche öffnet sofort; Tipp auf ein Symbol wechselt nur die Seite,
+//   Doppeltipp auf ein Symbol öffnet zusätzlich.
+// Offene Leiste: ein Tipp (Symbol oder freie Fläche) macht sie schmal.
+// Ausgenommen: Menü-Knopf, Schalter, Gruppenkopf. Zeit über e.timeStamp; Umschalten beim Symbol erst nach
+// dessen Klick (iOS liefert den Klick später als pointerup).
+const AUSNAHME = '#menueKnopf, [role="switch"], .gruppe > summary';
+let tipp = null, offenBeiDown = false, doppel = null, schliessenNachKlick = false, nachZiehen = false;
+const fuehreDoppelAus = () => { if (!doppel) return; clearTimeout(doppel.timer); const z = doppel.ziel; doppel = null; setzeLeiste(z); };
+$('leiste').addEventListener('pointerdown', (e) => { offenBeiDown = $('leiste').dataset.offen === 'true'; });
 $('leiste').addEventListener('pointerup', (e) => {
-  if (!letzterTipp || !letzterTipp.zweiter) return;
-  const nah = Math.hypot(e.clientX - letzterTipp.x, e.clientY - letzterTipp.y) < 60, schnell = e.timeStamp - letzterTipp.t < 600;
-  const vorher = letzterTipp.vorher; letzterTipp = null;
-  if (!nah || !schnell) return;
-  doppel = { vorher, timer: setTimeout(fuehreDoppelAus, 350) };
+  if (nachZiehen || e.target.closest(AUSNAHME)) return;
+  const symbol = !!e.target.closest('button, a, summary, input, label');
+  const zweiter = tipp && e.timeStamp - tipp.t < 600 && Math.hypot(e.clientX - tipp.x, e.clientY - tipp.y) < 60;
+  if (zweiter) {
+    const vorher = tipp.vorher; tipp = null; schliessenNachKlick = false;
+    if (symbol) doppel = { ziel: !vorher, timer: setTimeout(fuehreDoppelAus, 350) };   // freie Fläche: erster Tipp hat schon umgeschaltet
+    return;
+  }
+  tipp = { t: e.timeStamp, x: e.clientX, y: e.clientY, vorher: offenBeiDown };
+  if (!symbol) setzeLeiste(!offenBeiDown);           // freie Fläche: sofort umschalten
+  else if (offenBeiDown) schliessenNachKlick = true;  // Symbol auf offener Leiste: nach dem Klick schließen
 });
-// Ein einzelner Tipp auf eine offene Leiste (Eintrag oder freie Fläche) macht sie schmal;
-// Schalter, Gruppenkopf „Messungen“ und Menü-Knopf ausgenommen.
+// Nach einem Ziehen keinen Klick auslösen (Fangphase, vor den Knöpfen)
+$('leiste').addEventListener('click', (e) => { if (nachZiehen) { nachZiehen = false; e.preventDefault(); e.stopPropagation(); } }, true);
 $('leiste').addEventListener('click', () => {
   if (doppel) { fuehreDoppelAus(); return; }
-  if (offenBeiTipp) { offenBeiTipp = false; setzeLeiste(false); }
+  if (schliessenNachKlick) { schliessenNachKlick = false; setzeLeiste(false); }
 });
-// Freie Flächen lösen auf iOS keinen click aus: dort beim Loslassen schließen
-$('leiste').addEventListener('pointerup', (e) => {
-  if (offenBeiTipp && !e.target.closest('button, a, summary, input, label')) setTimeout(() => { if (offenBeiTipp && !doppel) { offenBeiTipp = false; setzeLeiste(false); } }, 360);
+
+// ---------- Reiter per Ziehen sortieren (Regel R51) ----------
+// Gedrückt halten (Touch 380 ms) oder mit der Maus ziehen; andere Einträge weichen animiert aus.
+const navListe = document.querySelector('#leiste nav > ul');
+let zug = null;
+navListe.addEventListener('pointerdown', (e) => {
+  const li = e.target.closest('li[data-reiter]'); if (!li || e.button > 0) return;
+  zug = { li, x0: e.clientX, y0: e.clientY, aktiv: false, maus: e.pointerType === 'mouse', timer: null };
+  if (!zug.maus) zug.timer = setTimeout(() => zug && starteZug(e.clientY), 380);
 });
+function starteZug(y) {
+  zug.aktiv = true; zug.greif = y - zug.li.getBoundingClientRect().top; zug.dy = 0;
+  zug.li.classList.add('zieht'); navigator.vibrate?.(10);
+  tipp = null; doppel = null; schliessenNachKlick = false;
+}
+function verschiebe(y) {
+  const li = zug.li, alle = [...navListe.querySelectorAll('li[data-reiter]:not([hidden])')];
+  const natTop = li.getBoundingClientRect().top - zug.dy;
+  const mitte = y - zug.greif + li.offsetHeight / 2;
+  const rest = alle.filter(x => x !== li);
+  let ziel = rest.find(x => { const r = x.getBoundingClientRect(); return mitte < r.top + r.height / 2; }) || null;
+  if (ziel !== li.nextElementSibling || (!ziel && li !== alle[alle.length - 1])) {
+    const vorher = new Map(rest.map(x => [x, x.getBoundingClientRect().top]));
+    if (ziel) navListe.insertBefore(li, ziel); else navListe.append(li);
+    for (const x of rest) { const d = vorher.get(x) - x.getBoundingClientRect().top; if (d) x.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }); }
+  }
+  const neuTop = li.getBoundingClientRect().top - zug.dy;
+  zug.dy = y - zug.greif - neuTop; li.style.transform = `translateY(${zug.dy}px) scale(1.03)`;
+  void natTop;
+}
+document.addEventListener('pointermove', (e) => {
+  if (!zug) return; const d = Math.hypot(e.clientX - zug.x0, e.clientY - zug.y0);
+  if (!zug.aktiv) { if (zug.maus && d > 6) starteZug(zug.y0); else if (!zug.maus && d > 10) { clearTimeout(zug.timer); zug = null; } if (!zug?.aktiv) return; }
+  e.preventDefault(); verschiebe(e.clientY);
+});
+document.addEventListener('touchmove', (e) => { if (zug?.aktiv) e.preventDefault(); }, { passive: false });
+const beendeZug = () => {
+  if (!zug) return; clearTimeout(zug.timer);
+  if (zug.aktiv) {
+    const li = zug.li; li.classList.remove('zieht');
+    li.animate([{ transform: li.style.transform }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    li.style.transform = ''; nachZiehen = true; setTimeout(() => { nachZiehen = false; }, 400);
+    speichereReiter(); protokoll('Reihenfolge der Seitenleiste gespeichert');
+  }
+  zug = null;
+};
+document.addEventListener('pointerup', beendeZug); document.addEventListener('pointercancel', beendeZug);
+navListe.addEventListener('contextmenu', (e) => { if (e.target.closest('li[data-reiter]')) e.preventDefault(); });
+
+// ---------- Reiter: Reihenfolge und Sichtbarkeit (Einstellungen) ----------
+const REITER = [['gang', 'Ganganalyse'], ['ergebnis', 'Ergebnisse'], ['box', 'Box live'], ['verlauf', 'Zeitstrahl'], ['regeln', 'Regelwerk'], ['anleitung', 'Anleitung'], ['protokoll', 'Protokoll'], ['messungen', 'Messungen (Gruppe)']];
+const reiterLi = (id) => navListe.querySelector(`li[data-reiter="${id}"]`);
+function leseReiter() { const c = speicher.lies('leiste.reiter', {}); return { reihenfolge: Array.isArray(c.reihenfolge) ? c.reihenfolge : REITER.slice(0, 7).map(r => r[0]), versteckt: Array.isArray(c.versteckt) ? c.versteckt : [] }; }
+function speichereReiter(versteckt = leseReiter().versteckt) {
+  speicher.schreib('leiste.reiter', { reihenfolge: [...navListe.querySelectorAll('li[data-reiter]')].map(li => li.dataset.reiter), versteckt });
+  zeichneReiterEinstellungen();
+}
+function wendeReiterAn() {
+  const c = leseReiter();
+  for (const id of c.reihenfolge) { const li = reiterLi(id); if (li) navListe.append(li); }
+  navListe.querySelectorAll('li[data-reiter]').forEach(li => li.hidden = c.versteckt.includes(li.dataset.reiter));
+  $('messGruppe').hidden = c.versteckt.includes('messungen');
+  const aktiv = document.querySelector('.eintrag[aria-current="page"]')?.dataset.ziel;
+  if (aktiv && c.versteckt.includes(aktiv)) zeige(c.reihenfolge.find(id => !c.versteckt.includes(id) && id !== 'protokoll') || 'einstellungen');
+}
+function zeichneReiterEinstellungen() {
+  const c = leseReiter(), liste = $('reiterListe'); if (!liste) return;
+  const reihenfolge = [...c.reihenfolge, 'messungen'];
+  liste.innerHTML = reihenfolge.map((id, i) => { const name = REITER.find(r => r[0] === id)?.[1] || id, gruppe = id === 'messungen';
+    return `<li class="reiter-zeile"><label class="reiter-wahl"><input type="checkbox" data-sichtbar="${id}" ${c.versteckt.includes(id) ? '' : 'checked'}><span>${esc(name)}</span></label>
+      ${gruppe ? '' : `<span class="reiter-pfeile"><button class="knopf leise" data-hoch="${id}" ${i === 0 ? 'disabled' : ''} aria-label="${esc(name)} nach oben">↑</button><button class="knopf leise" data-runter="${id}" ${i === c.reihenfolge.length - 1 ? 'disabled' : ''} aria-label="${esc(name)} nach unten">↓</button></span>`}</li>`; }).join('');
+  staffeln(liste);
+}
+$('reiterListe').addEventListener('change', (e) => {
+  const id = e.target.dataset.sichtbar; if (!id) return; const c = leseReiter();
+  const versteckt = e.target.checked ? c.versteckt.filter(x => x !== id) : [...new Set([...c.versteckt, id])];
+  speicher.schreib('leiste.reiter', { reihenfolge: c.reihenfolge, versteckt }); wendeReiterAn(); zeichneReiterEinstellungen();
+  protokoll(`Reiter „${REITER.find(r => r[0] === id)[1]}“ ${e.target.checked ? 'eingeblendet' : 'ausgeblendet'}`);
+});
+$('reiterListe').addEventListener('click', (e) => {
+  const hoch = e.target.closest('[data-hoch]')?.dataset.hoch, runter = e.target.closest('[data-runter]')?.dataset.runter, id = hoch || runter; if (!id) return;
+  const c = leseReiter(), r = [...c.reihenfolge], i = r.indexOf(id), j = hoch ? i - 1 : i + 1; if (j < 0 || j >= r.length) return;
+  [r[i], r[j]] = [r[j], r[i]]; speicher.schreib('leiste.reiter', { reihenfolge: r, versteckt: c.versteckt }); wendeReiterAn(); zeichneReiterEinstellungen();
+  document.querySelector(`[data-${hoch ? 'hoch' : 'runter'}="${id}"]`)?.focus();
+});
+$('reiterZurueck').addEventListener('gehalten', () => { speicher.schreib('leiste.reiter', {}); wendeReiterAn(); zeichneReiterEinstellungen(); protokoll('Seitenleiste auf Standard zurückgesetzt'); });
 $('messGruppe').querySelector('summary').addEventListener('click', (e) => { if ($('leiste').dataset.offen !== 'true') { e.preventDefault(); setzeLeiste(true); $('messGruppe').open = true; } });
 $('protokollKnopf').addEventListener('click', () => setzePanel($('protokollPanel').dataset.offen !== 'true'));
 $('protokollZu').addEventListener('click', () => setzePanel(false));
@@ -641,6 +725,7 @@ async function pruefeUpdate() {
 $('updateLaden').addEventListener('click', () => { $('updateLaden').textContent = 'Lädt …'; location.replace(location.pathname + '?v=' + Date.now()); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pruefeUpdate(); });
 setInterval(pruefeUpdate, 30 * 60000);
+wendeReiterAn();
 initOberflaeche();
 requestAnimationFrame(setzeIndikatoren);
 pruefeUpdate();

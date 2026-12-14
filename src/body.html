@@ -9,13 +9,13 @@
   <hr>
   <nav aria-label="Hauptnavigation">
     <ul>
-      <li><button class="eintrag" data-ziel="gang" aria-current="page" title="Ganganalyse"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span class="label">Ganganalyse</span></button></li>
-      <li><button class="eintrag" data-ziel="ergebnis" title="Ergebnisse"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="label">Ergebnisse</span><span class="zaehler" id="zaehlerMess">0</span></button></li>
-      <li><button class="eintrag" data-ziel="box" title="Box live"><svg viewBox="0 0 24 24"><path d="M3 10 12 4l9 6v10H3z"/><circle cx="12" cy="14" r="3"/></svg><span class="label">Box live</span><span class="zaehler" id="zaehlerLive" hidden>●</span></button></li>
-      <li><button class="eintrag" data-ziel="verlauf" title="Zeitstrahl"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="label">Zeitstrahl</span></button></li>
-      <li><button class="eintrag" data-ziel="regeln" title="Regelwerk"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg><span class="label">Regelwerk</span></button></li>
-      <li><button class="eintrag" data-ziel="anleitung" title="Anleitung"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"/></svg><span class="label">Anleitung</span></button></li>
-      <li><button class="eintrag" id="protokollKnopf" aria-expanded="false" aria-controls="protokollPanel" title="Ablaufprotokoll"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="label">Protokoll</span><span class="zaehler" id="zaehlerFehler" hidden>0</span></button></li>
+      <li data-reiter="gang"><button class="eintrag" data-ziel="gang" aria-current="page" title="Ganganalyse"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span class="label">Ganganalyse</span></button></li>
+      <li data-reiter="ergebnis"><button class="eintrag" data-ziel="ergebnis" title="Ergebnisse"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="label">Ergebnisse</span><span class="zaehler" id="zaehlerMess">0</span></button></li>
+      <li data-reiter="box"><button class="eintrag" data-ziel="box" title="Box live"><svg viewBox="0 0 24 24"><path d="M3 10 12 4l9 6v10H3z"/><circle cx="12" cy="14" r="3"/></svg><span class="label">Box live</span><span class="zaehler" id="zaehlerLive" hidden>●</span></button></li>
+      <li data-reiter="verlauf"><button class="eintrag" data-ziel="verlauf" title="Zeitstrahl"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="label">Zeitstrahl</span></button></li>
+      <li data-reiter="regeln"><button class="eintrag" data-ziel="regeln" title="Regelwerk"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg><span class="label">Regelwerk</span></button></li>
+      <li data-reiter="anleitung"><button class="eintrag" data-ziel="anleitung" title="Anleitung"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"/></svg><span class="label">Anleitung</span></button></li>
+      <li data-reiter="protokoll"><button class="eintrag" id="protokollKnopf" aria-expanded="false" aria-controls="protokollPanel" title="Ablaufprotokoll"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="label">Protokoll</span><span class="zaehler" id="zaehlerFehler" hidden>0</span></button></li>
     </ul>
     <details class="gruppe" id="messGruppe" open>
       <summary class="eintrag" title="Messungen"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg><span class="label">Messungen</span><svg class="pfeil" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></summary>
@@ -24,6 +24,7 @@
   </nav>
   <div class="leiste-fuss">
     <hr>
+    <button class="eintrag" data-ziel="einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="label">Einstellungen</span></button>
     <button class="eintrag" id="nachtSchalter" role="switch" aria-checked="false" title="Nachtmodus"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span class="label">Nachtmodus</span><span class="schalter-zeichen"></span></button>
     <button class="eintrag" id="transparenzSchalter" role="switch" aria-checked="false" title="Transparenz reduzieren (Glas deckend)"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 12h16"/></svg><span class="label">Deckend</span><span class="schalter-zeichen"></span></button>
   </div>
@@ -203,6 +204,17 @@
       </div>
       <div class="karte"><h2>Grenzen</h2>
         <p>Die App zeigt Auffälligkeiten an, sie stellt keine Diagnose. Bauch- und Seitenlage werden noch nicht unterschieden; „Fressen“ heißt „am Futterplatz mit Bewegung“. Die Box-Grenzwerte sind App-Konventionen und sollten mit eigenen Beobachtungen nachjustiert werden.</p>
+      </div>
+    </section>
+
+    <!-- ===================== EINSTELLUNGEN ===================== -->
+    <section id="ansicht-einstellungen" class="ansicht" aria-labelledby="t-einst" hidden>
+      <div class="seite-kopf"><h1 id="t-einst">Einstellungen</h1></div>
+      <div class="karte">
+        <div class="karte-kopf"><h2>Seitenleiste</h2></div>
+        <p class="klein gedimmt">Häkchen entfernen blendet einen Reiter aus. Reihenfolge ändern: in der Leiste einen Eintrag gedrückt halten und ziehen (mit der Maus einfach ziehen) – oder hier mit den Pfeilen.</p>
+        <ul class="reiter-liste" id="reiterListe"></ul>
+        <div class="zeile"><button class="knopf halten" id="reiterZurueck" title="Zum Zurücksetzen 1 s halten">Standard wiederherstellen (halten)</button></div>
       </div>
     </section>
 
