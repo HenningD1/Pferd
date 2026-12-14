@@ -97,6 +97,7 @@ a { color: var(--fokus); }
   padding: 12px; display: flex; flex-direction: column; gap: 4px; overflow: hidden auto;
   transition: width var(--t-zustand) var(--ease); }
 .leiste[data-offen="false"] { width: var(--leiste-zu); }
+.leiste, .panel { touch-action: manipulation; }  /* kein Doppeltipp-Zoom von iOS in Leiste und Panel */
 .leiste ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .eintrag { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px;
   padding: 10px; border-radius: var(--r-eintrag); cursor: pointer; font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap;

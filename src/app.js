@@ -1,7 +1,7 @@
 // ============================================================
 // APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
 // ============================================================
-const VERSION = 'V04';
+const VERSION = 'V05';
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const speicher = {
@@ -57,6 +57,15 @@ function setzeLeiste(offen) {
   setTimeout(neuZeichnen, 480);
 }
 $('menueKnopf').addEventListener('click', () => setzeLeiste($('leiste').dataset.offen !== 'true'));
+// Doppelt auf ein Symbol der schmalen Leiste tippen/klicken öffnet die Leiste ganz (Regel R50).
+// Der erste Tipp wirkt normal (z. B. Seite wechseln), der zweite innerhalb von 400 ms öffnet zusätzlich.
+let letzterTipp = null;
+$('leiste').addEventListener('click', (e) => {
+  const k = e.target.closest('.eintrag'); if (!k || k.id === 'menueKnopf' || k.getAttribute('role') === 'switch') return;
+  const jetzt = performance.now();
+  if (letzterTipp && letzterTipp.k === k && jetzt - letzterTipp.t < 400) { letzterTipp = null; if ($('leiste').dataset.offen !== 'true') setzeLeiste(true); return; }
+  letzterTipp = { k, t: jetzt };
+});
 $('messGruppe').querySelector('summary').addEventListener('click', (e) => { if ($('leiste').dataset.offen !== 'true') { e.preventDefault(); setzeLeiste(true); $('messGruppe').open = true; } });
 $('protokollKnopf').addEventListener('click', () => setzePanel($('protokollPanel').dataset.offen !== 'true'));
 $('protokollZu').addEventListener('click', () => setzePanel(false));
