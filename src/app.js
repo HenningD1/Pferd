@@ -1,7 +1,7 @@
 // ============================================================
 // APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
 // ============================================================
-const VERSION = 'V06';
+const VERSION = 'V07';
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const speicher = {
@@ -58,13 +58,13 @@ function setzeLeiste(offen) {
 }
 $('menueKnopf').addEventListener('click', () => setzeLeiste($('leiste').dataset.offen !== 'true'));
 // Doppelt irgendwo auf die schmale Leiste tippen/klicken (Symbol oder freie Fläche) öffnet sie ganz (Regel R50).
-// Der erste Tipp wirkt normal (z. B. Seite wechseln), der zweite innerhalb von 400 ms öffnet zusätzlich.
+// Der erste Tipp wirkt normal (z. B. Seite wechseln), der zweite innerhalb von 600 ms öffnet zusätzlich.
 let letzterTipp = null;
 $('leiste').addEventListener('pointerdown', (e) => { letzterTipp && (letzterTipp.x0 = e.clientX, letzterTipp.y0 = e.clientY); });
 $('leiste').addEventListener('pointerup', (e) => {
   if (e.target.closest('#menueKnopf, [role="switch"]')) { letzterTipp = null; return; }
   const jetzt = performance.now();
-  if (letzterTipp && jetzt - letzterTipp.t < 400 && Math.hypot(e.clientX - letzterTipp.x, e.clientY - letzterTipp.y) < 60) {
+  if (letzterTipp && jetzt - letzterTipp.t < 600 && Math.hypot(e.clientX - letzterTipp.x, e.clientY - letzterTipp.y) < 60) {
     letzterTipp = null; if ($('leiste').dataset.offen !== 'true') setTimeout(() => setzeLeiste(true), 0); return;
   }
   letzterTipp = { t: jetzt, x: e.clientX, y: e.clientY };
