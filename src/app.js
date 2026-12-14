@@ -1,7 +1,7 @@
 // ============================================================
 // APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
 // ============================================================
-const VERSION = 'V08';
+const VERSION = 'V09';
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const speicher = {
@@ -64,7 +64,9 @@ $('menueKnopf').addEventListener('click', () => setzeLeiste($('leiste').dataset.
 // des Symbols (der auf dem Handy die Leiste schließt), bei freien Flächen über einen kurzen Rückfall-Timer.
 let letzterTipp = null, doppel = null;
 const fuehreDoppelAus = () => { if (!doppel) return; clearTimeout(doppel.timer); const ziel = !doppel.vorher; doppel = null; setzeLeiste(ziel); };
+let offenBeiTipp = false;
 $('leiste').addEventListener('pointerdown', (e) => {
+  offenBeiTipp = $('leiste').dataset.offen === 'true' && !e.target.closest('#menueKnopf, [role="switch"], .gruppe > summary');
   if (e.target.closest('#menueKnopf, [role="switch"]')) return;
   const neu = !letzterTipp || e.timeStamp - letzterTipp.t > 600;
   if (neu) letzterTipp = { t: e.timeStamp, x: e.clientX, y: e.clientY, vorher: $('leiste').dataset.offen === 'true', zweiter: false };
@@ -77,7 +79,16 @@ $('leiste').addEventListener('pointerup', (e) => {
   if (!nah || !schnell) return;
   doppel = { vorher, timer: setTimeout(fuehreDoppelAus, 350) };
 });
-$('leiste').addEventListener('click', () => { if (doppel) fuehreDoppelAus(); });
+// Ein einzelner Tipp auf eine offene Leiste (Eintrag oder freie Fläche) macht sie schmal;
+// Schalter, Gruppenkopf „Messungen“ und Menü-Knopf ausgenommen.
+$('leiste').addEventListener('click', () => {
+  if (doppel) { fuehreDoppelAus(); return; }
+  if (offenBeiTipp) { offenBeiTipp = false; setzeLeiste(false); }
+});
+// Freie Flächen lösen auf iOS keinen click aus: dort beim Loslassen schließen
+$('leiste').addEventListener('pointerup', (e) => {
+  if (offenBeiTipp && !e.target.closest('button, a, summary, input, label')) setTimeout(() => { if (offenBeiTipp && !doppel) { offenBeiTipp = false; setzeLeiste(false); } }, 360);
+});
 $('messGruppe').querySelector('summary').addEventListener('click', (e) => { if ($('leiste').dataset.offen !== 'true') { e.preventDefault(); setzeLeiste(true); $('messGruppe').open = true; } });
 $('protokollKnopf').addEventListener('click', () => setzePanel($('protokollPanel').dataset.offen !== 'true'));
 $('protokollZu').addEventListener('click', () => setzePanel(false));
