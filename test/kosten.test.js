@@ -23,3 +23,22 @@ s = Kosten.schnitt(Kosten.filter(p, 'Lotte'), '2026-11', 'alle'); ok([s.nurLaufe
 ok(Kosten.nachKategorie(j.filter(x => x.monat === '2026-12'))[0].kategorie, 'Stall / Pension');
 ok(Kosten.csv(j).split('\n').length, j.length + 1);
 console.log(`ALLE KOSTEN-TESTS OK (${n})`);
+// --- V17: Einnahmen, verteilte Anschaffungen, Personen, Abgleich ---
+{
+  const e = [
+    { id: 's', datum: '2026-09-01', pferd: 'Jonny', kategorie: 'Stall / Pension', betrag: 450, monatlich: true, person: 'Henning' },
+    { id: 'r', datum: '2026-10-01', pferd: 'Jonny', art: 'einnahme', kategorie: 'Reitbeteiligung', betrag: 150, monatlich: true, person: 'Henning' },
+    { id: 'h', datum: '2026-11-20', pferd: 'Jonny', kategorie: 'Futter & Zusätze', betrag: 100, verteilen: 3, person: 'Lea' }
+  ];
+  const v = Kosten.posten(e, [], '2026-12'), g = Kosten.posten(e, [], '2026-12', 'gezahlt');
+  const h = v.filter(x => x.ref === 'h'); ok(h.map(x => [x.monat, x.betrag]), [['2026-11', 33.33], ['2026-12', 33.33]], 'Anteil 3 liegt im Januar, noch nicht fällig');
+  ok(Kosten.posten(e, [], '2027-01').filter(x => x.ref === 'h').map(x => x.betrag), [33.33, 33.33, 33.34], 'Cent-Rest im letzten Anteil');
+  ok(g.filter(x => x.ref === 'h').map(x => [x.monat, x.betrag]), [['2026-11', 100]], 'gezahlt: ganzer Betrag im Kaufmonat');
+  ok(Kosten.bilanz(v.filter(x => x.monat === '2026-12')), { ausgaben: 483.33, einnahmen: 150, netto: 333.33 });
+  const s = Kosten.schnitt(v, '2026-12', 'alle'); ok([s.monate, s.summe, s.schnitt], [3, 450 + 300 + 300 + 33.33, 361.11], 'Eigenanteil Sep–Nov');
+  ok(Kosten.schnitt(v, '2026-12', 'alle', 'einnahme').summe, 300);
+  ok(Kosten.nachPerson(v.filter(x => x.monat === '2026-11')), [{ person: 'Henning', bezahlt: 450, erhalten: 150 }, { person: 'Lea', bezahlt: 33.33, erhalten: 0 }]);
+  const z = Kosten.zusammenfuehren([{ id: 'a', geaendert: 5, betrag: 1 }, { id: 'b', geaendert: 5 }], [], [{ id: 'a', geaendert: 9, betrag: 2 }, { id: 'c', geaendert: 1 }, { id: 'd', geaendert: 1 }], [{ id: 'b', t: 7 }, { id: 'd', t: 3 }]);
+  ok([z.liste.map(x => x.id + (x.betrag || '')), z.neu, z.aktualisiert, z.entfernt], [['a2', 'c'], 1, 1, 1], 'neuer gewinnt, Grabsteine greifen');
+}
+console.log(`ALLE KOSTEN-TESTS V17 OK (${n})`);

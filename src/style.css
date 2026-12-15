@@ -479,4 +479,27 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 .ko-liste .aktionen .knopf { min-height: 40px; }
 .ko-leer { opacity: var(--gedimmt); padding: 8px 0; }
 @media (max-width: 600px) { .ko-steuer > * { width: 100%; } .monatswahl { display: grid; grid-template-columns: 48px 1fr 48px; } .monatswahl #koMonat { min-width: 0; } }
-#ansicht-kosten .segmente { display: grid; grid-template-columns: repeat(4, 1fr); } #ansicht-kosten .segmente label { justify-content: center; text-align: center; padding-inline: 2px; white-space: nowrap; font-size: 14px; }
+#ansicht-kosten .segmente { display: grid; grid-template-columns: repeat(4, 1fr); } #ansicht-kosten .segmente.zwei { grid-template-columns: 1fr 1fr; } #ansicht-kosten .segmente label { justify-content: center; text-align: center; padding-inline: 2px; white-space: nowrap; font-size: 14px; }
+
+.ko-kacheln + .ko-kacheln { margin-top: 8px; }
+.kachel.betont { border-color: var(--linie-stark); }
+.ko-liste .betrag.plus { color: inherit; }
+.ko-legende { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; margin-bottom: 8px; }
+.ko-legende span { display: inline-flex; align-items: center; gap: 8px; }
+.ko-legende i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.ko-legende i.aus { background: var(--serie3); } .ko-legende i.ein { background: var(--serie1); }
+.ko-legende i.linie { height: 0; border-top: 2px dashed currentColor; border-radius: 0; width: 18px; }
+.ko-balken.ein { fill: var(--serie1); }
+#koNeuKarte > .segmente { margin-bottom: 16px; }
+.ko-kategorien .spur-k i.ein { background: var(--serie1); }
+.ko-kategorien .ko-zwischen { display: block; padding-top: 8px; }
+
+/* Kosten-Liste: Kategorie und Betrag oben, darunter Datum/Person/Notiz, Marken, Aktionen */
+.ko-liste li { display: grid; grid-template-columns: 1fr; gap: 4px; }
+.ko-liste .kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.ko-liste .kopf b { font-weight: 600; min-width: 0; }
+.ko-liste .unter { font-size: 13px; opacity: var(--gedimmt); overflow-wrap: anywhere; }
+.ko-liste .marken { display: flex; flex-wrap: wrap; gap: 8px; }
+.ko-liste .marken .quelle { margin-left: 0; white-space: nowrap; }
+.ko-liste .aktionen { grid-column: 1; }
+.ko-tipp { white-space: normal; max-width: 220px; text-align: center; }

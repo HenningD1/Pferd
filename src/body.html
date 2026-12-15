@@ -255,7 +255,7 @@
 
     <!-- ===================== EINSTELLUNGEN ===================== -->
     <section id="ansicht-kosten" class="ansicht" aria-labelledby="t-kosten" hidden>
-      <div class="seite-kopf"><h1 id="t-kosten">Kosten</h1><p class="gedimmt">Ausgaben je Pferd erfassen. Kosten aus den Ereignis-Menüs im Tagebuch (Tierarzt, Hufschmied …) kommen automatisch dazu.</p></div>
+      <div class="seite-kopf"><h1 id="t-kosten">Kosten</h1><p class="gedimmt">Ausgaben und Einnahmen je Pferd. Eigenanteil = Ausgaben − Einnahmen. Kosten aus den Ereignis-Menüs im Tagebuch kommen automatisch dazu.</p></div>
       <div class="karte">
         <div class="ko-steuer">
           <label class="feld">Pferd<select id="koPferd"></select></label>
@@ -266,44 +266,78 @@
           </div>
         </div>
         <div class="kacheln ko-kacheln">
-          <div class="kachel"><span class="name" id="koMonatName">Dieser Monat</span><span class="wert" id="koSumme">–</span><span class="klein gedimmt" id="koSummeInfo"></span></div>
-          <div class="kachel"><span class="name">Ø pro Monat</span><span class="wert" id="koSchnitt">–</span><span class="klein gedimmt" id="koSchnittInfo"></span></div>
-          <div class="kachel"><span class="name" id="koJahrName">Dieses Jahr</span><span class="wert" id="koJahr">–</span><span class="klein gedimmt" id="koJahrInfo"></span></div>
+          <div class="kachel"><span class="name">Ausgaben</span><span class="wert" id="koAusgaben">–</span><span class="klein gedimmt" id="koAusgabenInfo"></span></div>
+          <div class="kachel"><span class="name">Einnahmen</span><span class="wert" id="koEinnahmen">–</span><span class="klein gedimmt" id="koEinnahmenInfo"></span></div>
+          <div class="kachel betont"><span class="name">Eigenanteil</span><span class="wert" id="koNetto">–</span><span class="klein gedimmt" id="koNettoInfo"></span></div>
         </div>
-        <div class="segmente" role="radiogroup" aria-label="Zeitraum für den Durchschnitt">
-          <label><input type="radio" name="koZeitraum" value="3">3 Mon.</label>
-          <label><input type="radio" name="koZeitraum" value="6">6 Mon.</label>
-          <label><input type="radio" name="koZeitraum" value="12" checked>12 Mon.</label>
-          <label><input type="radio" name="koZeitraum" value="alle">Gesamt</label>
+        <div class="kacheln ko-kacheln">
+          <div class="kachel"><span class="name">Ø Eigenanteil pro Monat</span><span class="wert" id="koSchnitt">–</span><span class="klein gedimmt" id="koSchnittInfo"></span></div>
+          <div class="kachel"><span class="name" id="koJahrName">Eigenanteil im Jahr</span><span class="wert" id="koJahr">–</span><span class="klein gedimmt" id="koJahrInfo"></span></div>
         </div>
+        <div class="feld"><span class="klein">Zeitraum für den Durchschnitt</span>
+          <div class="segmente ko-seg" role="radiogroup" aria-label="Zeitraum für den Durchschnitt">
+            <label><input type="radio" name="koZeitraum" value="3">3 Mon.</label>
+            <label><input type="radio" name="koZeitraum" value="6">6 Mon.</label>
+            <label><input type="radio" name="koZeitraum" value="12" checked>12 Mon.</label>
+            <label><input type="radio" name="koZeitraum" value="alle">Gesamt</label>
+          </div></div>
+        <div class="feld"><span class="klein">Anschaffungen, die mehrere Monate halten</span>
+          <div class="segmente ko-seg zwei" role="radiogroup" aria-label="Anschaffungen anzeigen">
+            <label><input type="radio" name="koModus" value="verteilt" checked>Auf Monate verteilt</label>
+            <label><input type="radio" name="koModus" value="gezahlt">Wie bezahlt</label>
+          </div></div>
       </div>
       <details class="karte aufklapp-karte" data-klapp="ko-neu" id="koNeuKarte">
-        <summary><h2>Ausgabe erfassen</h2><span class="klein gedimmt karte-zusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <summary><h2>Eintragen</h2><span class="klein gedimmt karte-zusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <div class="segmente ko-seg zwei" role="radiogroup" aria-label="Art">
+          <label><input type="radio" name="koArt" value="ausgabe" checked>Ausgabe</label>
+          <label><input type="radio" name="koArt" value="einnahme">Einnahme</label>
+        </div>
         <div class="raster">
           <label class="feld">Datum<input type="date" id="koDatum"></label>
           <label class="feld">Pferd<select id="koNeuPferd"></select><input type="text" id="koNeuPferdName" placeholder="Name des Pferdes" hidden></label>
           <label class="feld">Kategorie<select id="koKategorie"></select><input type="text" id="koKategorieNeu" placeholder="Name der Kategorie" hidden></label>
           <label class="feld">Betrag (€)<input type="text" id="koBetrag" inputmode="decimal" autocomplete="off" placeholder="z. B. 89,90"></label>
-          <label class="feld breit">Notiz<input type="text" id="koNotiz" autocomplete="off" placeholder="z. B. Heu 10 Ballen, Haftpflicht"></label>
-          <label class="schalter-zeile breit"><input type="checkbox" id="koMonatlich"> Monatlich wiederkehrend, z. B. Stallmiete oder Versicherung</label>
+          <label class="feld"><span id="koPersonLabel">Bezahlt von</span><select id="koPerson"></select><input type="text" id="koPersonNeu" placeholder="Name" hidden></label>
+          <label class="feld" id="koVerteilenFeld">Hält bzw. gilt für<select id="koVerteilen">
+            <option value="1">einen Monat (nicht verteilen)</option><option value="2">2 Monate</option><option value="3">3 Monate</option><option value="4">4 Monate</option>
+            <option value="6">6 Monate</option><option value="12">12 Monate</option><option value="24">24 Monate</option></select></label>
+          <label class="feld breit">Notiz<input type="text" id="koNotiz" autocomplete="off" placeholder="z. B. Heu 10 Ballen, Wurmkur, neue Decke"></label>
+          <label class="schalter-zeile breit"><input type="checkbox" id="koMonatlich"> <span id="koMonatlichText">Monatlich wiederkehrend, z. B. Stallmiete oder Versicherung</span></label>
           <label class="feld" id="koBisFeld" hidden>Endet nach Monat (optional)<input type="month" id="koBis"></label>
         </div>
         <div class="zeile"><button class="knopf primaer" id="koHinzu" type="button">Hinzufügen</button><span class="klein gedimmt" id="koHinweis" aria-live="polite"></span></div>
       </details>
       <details class="karte aufklapp-karte" data-klapp="ko-verlauf">
         <summary><h2>Monatsverlauf</h2><span class="klein gedimmt karte-zusatz" id="koVerlaufZusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <div class="ko-legende" id="koLegende"></div>
         <div class="ko-diagramm" id="koDiagramm"></div>
-        <p class="klein gedimmt">Balken antippen, um den Monat zu wählen. Gestrichelte Linie: Ø pro Monat im gewählten Zeitraum.</p>
+        <p class="klein gedimmt">Balken antippen, um den Monat zu wählen. Gestrichelte Linie: Ø Eigenanteil pro Monat im gewählten Zeitraum.</p>
         <details class="ko-tabelle"><summary class="klein">Als Tabelle</summary><table id="koTabelle"></table></details>
       </details>
       <details class="karte aufklapp-karte" data-klapp="ko-kategorien">
         <summary><h2>Nach Kategorie</h2><span class="klein gedimmt karte-zusatz" id="koKatZusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
         <ul class="ko-kategorien" id="koKategorien"></ul>
       </details>
+      <details class="karte aufklapp-karte" data-klapp="ko-personen" id="koPersonenKarte" hidden>
+        <summary><h2>Wer hat bezahlt</h2><span class="klein gedimmt karte-zusatz" id="koPersonenZusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <ul class="ko-kategorien" id="koPersonen"></ul>
+      </details>
       <details class="karte aufklapp-karte" data-klapp="ko-liste">
-        <summary><h2 id="koListeTitel">Ausgaben</h2><span class="klein gedimmt karte-zusatz" id="koListeZusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <summary><h2 id="koListeTitel">Einträge</h2><span class="klein gedimmt karte-zusatz" id="koListeZusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
         <ul class="ko-liste" id="koListe"></ul>
-        <div class="zeile"><button class="knopf" id="koCsv" type="button">CSV exportieren</button><span class="klein gedimmt">Die Ausgaben sind auch in der Tagebuch-Sicherung (.gangbild) enthalten.</span></div>
+        <div class="zeile"><button class="knopf" id="koCsv" type="button">CSV exportieren</button></div>
+      </details>
+      <details class="karte aufklapp-karte" data-klapp="ko-abgleich" id="koAbgleichKarte">
+        <summary><h2>Mit anderem Handy abgleichen</h2><span class="klein gedimmt karte-zusatz" id="koAbgleichZusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <p class="klein">Die Zahlen liegen nur auf dem Gerät, auf dem sie eingetragen wurden. Es gibt keinen Server. Zum Abgleichen teilt ein Gerät seine Kosten als Link (z. B. per WhatsApp), das andere fügt ihn hier ein. Beide Richtungen sind möglich; doppelte Einträge entstehen nicht, Löschungen werden übernommen.</p>
+        <div class="raster">
+          <label class="feld">Dein Name<input type="text" id="koIch" autocomplete="off" placeholder="wird als „Bezahlt von“ vorgeschlagen"></label>
+        </div>
+        <div class="zeile"><button class="knopf primaer" id="koTeilen" type="button">Meine Kosten teilen</button><span class="klein gedimmt" id="koTeilenInfo" aria-live="polite"></span></div>
+        <label class="feld">Geteilten Link einfügen<textarea id="koEinfuegen" rows="3" placeholder="Nachricht mit dem Gangbild-Link hier einfügen"></textarea></label>
+        <div class="zeile"><button class="knopf" id="koUebernehmen" type="button">Übernehmen</button><span class="klein gedimmt" id="koUebernehmenInfo" aria-live="polite"></span></div>
+        <p class="klein gedimmt">Kosten, die im Tagebuch bei Ereignissen stehen, gehören zum Tagebuch und werden hier nicht mitgeschickt. Für alles inklusive Fotos: Tagebuch → „Sicherung mit Fotos und Videos“.</p>
       </details>
     </section>
     <section id="ansicht-einstellungen" class="ansicht" aria-labelledby="t-einst" hidden>

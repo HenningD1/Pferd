@@ -1,7 +1,7 @@
 // ============================================================
 // APP – Oberfläche, Ganganalyse-Ablauf, Box live, Zeitstrahl
 // ============================================================
-const VERSION = 'V16';
+const VERSION = 'V17';
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const speicher = {
@@ -947,7 +947,7 @@ $('tbExportJson').addEventListener('click', async () => {
     const teile = [], medien = []; let pos = 0;
     const anhaengen = (blob) => { if (!blob) return null; const t = { start: pos, laenge: blob.size, typ: blob.type }; teile.push(blob); pos += blob.size; return t; };
     for (const m of alle) { const { blob, vorschau, ...meta } = m; medien.push({ ...meta, daten: anhaengen(blob), vorschauDaten: anhaengen(vorschau) }); }
-    const kopf = new TextEncoder().encode(JSON.stringify({ format: 'gangbild-sicherung', version: VERSION, tagebuch: TB.eintraege, anpassung: TB.anp, kosten: { ausgaben: KO.ausgaben, kategorien: KO.eigeneKat }, medien }));
+    const kopf = new TextEncoder().encode(JSON.stringify({ format: 'gangbild-sicherung', version: VERSION, tagebuch: TB.eintraege, anpassung: TB.anp, kosten: { ausgaben: KO.ausgaben, kategorien: KO.eigeneKat, einnahmeKategorien: KO.eigeneEin, geloescht: KO.geloescht }, medien }));
     const datei = new Blob([`GANGBILD1\n${kopf.length}\n`, kopf, ...teile], { type: 'application/octet-stream' });
     herunterladen(`gangbild_sicherung_${TB.heute()}.gangbild`, datei);
     const nv = alle.filter(m => m.art === 'video').length;
@@ -966,8 +966,9 @@ $('tbImport').addEventListener('change', async (e) => {
     } else d = JSON.parse(await datei.text());                                     // ältere JSON-Sicherung (V11–V13)
     const neu = (d.tagebuch || []).filter(x => x.datum && x.pferd && !TB.eintraege.some(y => y.datum === x.datum && y.pferd === x.pferd)).map(x => Tagebuch.migriere(x));
     TB.eintraege.push(...neu); if (d.anpassung) for (const [fid, liste] of Object.entries(d.anpassung.eigene || {})) for (const o of liste) if (!(TB.anp.eigene[fid] ||= []).some(x => x.id === o.id)) TB.anp.eigene[fid].push(o);
-    let nk = 0; if (d.kosten) { for (const a of d.kosten.ausgaben || []) if (a.id && !KO.ausgaben.some(z => z.id === a.id)) { KO.ausgaben.push(a); nk++; }
-      for (const k of d.kosten.kategorien || []) if (!KO.eigeneKat.includes(k)) KO.eigeneKat.push(k); KO.speichere(); }
+    let nk = 0; if (d.kosten) { const z = Kosten.zusammenfuehren(KO.ausgaben, KO.geloescht, d.kosten.ausgaben || [], d.kosten.geloescht || []); KO.ausgaben = z.liste; KO.geloescht = z.geloescht; nk = z.neu + z.aktualisiert;
+      for (const k of d.kosten.kategorien || []) if (!KO.eigeneKat.includes(k)) KO.eigeneKat.push(k);
+      for (const k of d.kosten.einnahmeKategorien || []) if (!KO.eigeneEin.includes(k)) KO.eigeneEin.push(k); KO.speichere(); }
     let nb = 0;
     const stueck = (t) => t ? daten.slice(t.start, t.start + t.laenge, t.typ) : null;
     for (const m of d.medien || []) { try { const { daten: dt, vorschauDaten: vd, ...meta } = m; await DB.speichere('tbBilder', { ...meta, blob: stueck(dt), vorschau: stueck(vd) }); nb++; } catch { } }
@@ -1144,119 +1145,208 @@ $('bildLaden').addEventListener('click', () => { const b = TBB.offen; if (!b) re
   herunterladen(`${p}_${d}_${b.id}.${endung}`, b.blob); });
 $('bildLoeschen').addEventListener('gehalten', async () => { const b = TBB.offen; if (!b) return; await DB.del('tbBilder', b.id); $('bildDialog').close(); TBB.offen = null; TBB.zeige(); TBB.markiereListe(); protokoll(`Tagebuch: ${b.art === 'video' ? 'Video' : 'Foto'} gelöscht`); });
 
-// ---------- Kosten: Ausgaben je Pferd, Monatssumme, Ø pro Monat ----------
+// ---------- Kosten: Ausgaben und Einnahmen je Pferd, Eigenanteil, Ø pro Monat, Abgleich zwischen Geräten ----------
 const euro = (v) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(v);
 const euroRund = (v) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v);
 const KO = {
-  ausgaben: speicher.lies('kosten.ausgaben', []),
+  ausgaben: speicher.lies('kosten.ausgaben', []),          // Ausgaben und Einnahmen (Feld art)
+  geloescht: speicher.lies('kosten.geloescht', []),        // Grabsteine {id, t} für den Abgleich
   eigeneKat: speicher.lies('kosten.kategorien', []),
+  eigeneEin: speicher.lies('kosten.einnahmeKategorien', []),
   monat: null,
   heute: () => TB.heute().slice(0, 7),
-  speichere() { speicher.schreib('kosten.ausgaben', KO.ausgaben); speicher.schreib('kosten.kategorien', KO.eigeneKat); },
-  kategorien: () => [...KOSTEN_KATEGORIEN, ...KO.eigeneKat],
+  ich: () => speicher.lies('kosten.ich', ''),
+  speichere() { speicher.schreib('kosten.ausgaben', KO.ausgaben); speicher.schreib('kosten.geloescht', KO.geloescht); speicher.schreib('kosten.kategorien', KO.eigeneKat); speicher.schreib('kosten.einnahmeKategorien', KO.eigeneEin); },
+  art: () => document.querySelector('input[name="koArt"]:checked')?.value || 'ausgabe',
+  modus: () => document.querySelector('input[name="koModus"]:checked')?.value || 'verteilt',
+  kategorien: (art = KO.art()) => art === 'einnahme' ? [...EINNAHME_KATEGORIEN, ...KO.eigeneEin] : [...KOSTEN_KATEGORIEN, ...KO.eigeneKat],
   pferde: () => [...new Set([...TB.pferde(), ...KO.ausgaben.map(a => a.pferd)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')),
+  personen: () => [...new Set([KO.ich(), ...KO.ausgaben.map(a => a.person)].filter(Boolean))],
   zeitraum: () => document.querySelector('input[name="koZeitraum"]:checked')?.value || '12',
   pferd: () => $('koPferd').value,
-  posten: () => Kosten.filter(Kosten.posten(KO.ausgaben, TB.eintraege, KO.heute()), KO.pferd()),
+  posten: () => Kosten.filter(Kosten.posten(KO.ausgaben, TB.eintraege, KO.heute(), KO.modus()), KO.pferd()),
+  loesche(id) { KO.ausgaben = KO.ausgaben.filter(z => z.id !== id); KO.geloescht = [...KO.geloescht.filter(g => g.id !== id), { id, t: Date.now() }]; KO.speichere(); },
   fuelleAuswahl() {
     const p = KO.pferde(), f = $('koPferd').value || speicher.lies('kosten.pferd', p.length === 1 ? p[0] : '');
     $('koPferd').innerHTML = '<option value="">Alle Pferde</option>' + p.map(n => `<option>${esc(n)}</option>`).join(''); $('koPferd').value = p.includes(f) ? f : '';
     const n = $('koNeuPferd').value; $('koNeuPferd').innerHTML = p.map(x => `<option>${esc(x)}</option>`).join('') + '<option value="__neu">+ Neues Pferd …</option>';
     $('koNeuPferd').value = p.includes(n) ? n : (KO.pferd() || p[0] || '__neu'); $('koNeuPferdName').hidden = $('koNeuPferd').value !== '__neu';
-    const k = $('koKategorie').value || speicher.lies('kosten.letzteKategorie', KOSTEN_KATEGORIEN[0]);
-    $('koKategorie').innerHTML = KO.kategorien().map(x => `<option>${esc(x)}</option>`).join('') + '<option value="__neu">+ Eigene Kategorie …</option>';
-    $('koKategorie').value = KO.kategorien().includes(k) ? k : KOSTEN_KATEGORIEN[0];
+    KO.fuelleKategorien();
+    const pe = KO.personen(), w = $('koPerson').value || KO.ich();
+    $('koPerson').innerHTML = '<option value="">– keine Angabe –</option>' + pe.map(x => `<option>${esc(x)}</option>`).join('') + '<option value="__neu">+ Name …</option>';
+    $('koPerson').value = pe.includes(w) ? w : ''; $('koPersonNeu').hidden = true;
     if (!$('koDatum').value) $('koDatum').value = TB.heute();
+    if (document.activeElement !== $('koIch')) $('koIch').value = KO.ich();
+  },
+  fuelleKategorien() {
+    const art = KO.art(), liste = KO.kategorien(art), k = $('koKategorie').dataset.art === art && $('koKategorie').value !== '__neu' ? $('koKategorie').value : speicher.lies('kosten.letzteKategorie.' + art, liste[0]);
+    $('koKategorie').innerHTML = liste.map(x => `<option>${esc(x)}</option>`).join('') + '<option value="__neu">+ Eigene Kategorie …</option>';
+    $('koKategorie').value = liste.includes(k) ? k : liste[0]; $('koKategorie').dataset.art = art; $('koKategorieNeu').hidden = true;
+    const ein = art === 'einnahme';
+    $('koPersonLabel').textContent = ein ? 'Erhalten von' : 'Bezahlt von';
+    $('koMonatlichText').textContent = ein ? 'Monatlich wiederkehrend, z. B. Reitbeteiligung' : 'Monatlich wiederkehrend, z. B. Stallmiete oder Versicherung';
+    $('koNotiz').placeholder = ein ? 'z. B. Reitbeteiligung Lisa, Preisgeld Turnier' : 'z. B. Heu 10 Ballen, Wurmkur, neue Decke';
+    $('koVerteilenFeld').hidden = $('koMonatlich').checked;
   },
   zeichne() {
     KO.fuelleAuswahl(); const jetzt = KO.heute(); KO.monat = KO.monat && KO.monat <= jetzt ? KO.monat : jetzt;
-    const posten = KO.posten(), m = KO.monat, imMonat = posten.filter(x => x.monat === m), summe = Kosten.summe(imMonat);
+    const posten = KO.posten(), m = KO.monat, imMonat = posten.filter(x => x.monat === m), b = Kosten.bilanz(imMonat);
     $('koMonat').textContent = Kosten.name(m); $('koVor').disabled = m >= jetzt;
-    $('koMonatName').textContent = m === jetzt ? 'Dieser Monat' : Kosten.name(m);
-    $('koSumme').textContent = euro(summe); $('koSummeInfo').textContent = imMonat.length ? `${imMonat.length} Posten` : 'keine Ausgaben';
-    // Durchschnitt: Summe ÷ Monate (abgeschlossene Monate, Monate ohne Ausgaben zählen mit)
-    const s = Kosten.schnitt(posten, jetzt, KO.zeitraum()); KO.schnittWert = s.monate ? s.schnitt : 0;
+    const nA = imMonat.filter(x => x.art !== 'einnahme').length, nE = imMonat.length - nA;
+    $('koAusgaben').textContent = euro(b.ausgaben); $('koAusgabenInfo').textContent = nA ? `${nA} Posten` : 'keine';
+    $('koEinnahmen').textContent = euro(b.einnahmen); $('koEinnahmenInfo').textContent = nE ? `${nE} Posten` : 'keine';
+    $('koNetto').textContent = euro(b.netto); $('koNettoInfo').textContent = b.netto < 0 ? 'Überschuss – Einnahmen höher als Ausgaben' : `${Kosten.name(m)}`;
+    // Durchschnitt des Eigenanteils: Summe ÷ Monate (abgeschlossene Monate, Monate ohne Posten zählen mit)
+    const z = KO.zeitraum(), s = Kosten.schnitt(posten, jetzt, z), sa = Kosten.schnitt(posten, jetzt, z, 'ausgabe'), se = Kosten.schnitt(posten, jetzt, z, 'einnahme');
+    KO.schnittWert = s.monate ? s.schnitt : 0;
     $('koSchnitt').textContent = s.monate ? euro(s.schnitt) : '–';
-    $('koSchnittInfo').textContent = !s.monate ? 'noch keine Ausgaben' : s.nurLaufend ? 'nur laufender Monat – noch kein Monat abgeschlossen'
-      : `${euro(s.summe)} ÷ ${s.monate} ${s.monate === 1 ? 'Monat' : 'Monate'} (${s.von === s.bis ? Kosten.name(s.von, false) : Kosten.name(s.von, false) + ' – ' + Kosten.name(s.bis, false)})`;
-    const jahr = m.slice(0, 4), imJahr = posten.filter(x => x.monat.startsWith(jahr));
-    $('koJahrName').textContent = `Jahr ${jahr}`; $('koJahr').textContent = euro(Kosten.summe(imJahr)); $('koJahrInfo').textContent = jahr === jetzt.slice(0, 4) ? `bis ${Kosten.name(jetzt, false)}` : 'ganzes Jahr';
-    KO.zeichneDiagramm(posten); KO.zeichneKategorien(imMonat); KO.zeichneListe(imMonat);
+    $('koSchnittInfo').textContent = !s.monate ? 'noch keine Einträge' : (s.nurLaufend ? 'nur laufender Monat – noch kein Monat abgeschlossen' :
+      `${euro(s.summe)} ÷ ${s.monate} ${s.monate === 1 ? 'Monat' : 'Monate'} (${s.von === s.bis ? Kosten.name(s.von, false) : Kosten.name(s.von, false) + ' – ' + Kosten.name(s.bis, false)})`)
+      + (se.summe ? ` · Ø Ausgaben ${euro(sa.schnitt)}, Ø Einnahmen ${euro(se.schnitt)}` : '');
+    const jahr = m.slice(0, 4), bj = Kosten.bilanz(posten.filter(x => x.monat.startsWith(jahr)));
+    $('koJahrName').textContent = `Eigenanteil ${jahr}`; $('koJahr').textContent = euro(bj.netto);
+    $('koJahrInfo').textContent = `Ausgaben ${euro(bj.ausgaben)} − Einnahmen ${euro(bj.einnahmen)}${jahr === jetzt.slice(0, 4) ? ` · bis ${Kosten.name(jetzt, false)}` : ''}`;
+    KO.zeichneDiagramm(posten); KO.zeichneKategorien(imMonat); KO.zeichnePersonen(imMonat); KO.zeichneListe(imMonat);
+    $('koAbgleichZusatz').textContent = KO.ich() ? `als ${KO.ich()}` : '';
   },
   zeichneDiagramm(posten) {
-    const pm = Kosten.proMonat(posten), monate = Array.from({ length: 12 }, (_, i) => Kosten.plusMonate(KO.monat, i - 11)), werte = monate.map(m => Math.round((pm.get(m) || 0) * 100) / 100);
+    const pa = Kosten.proMonat(posten, 'ausgabe'), pe = Kosten.proMonat(posten, 'einnahme'), monate = Array.from({ length: 12 }, (_, i) => Kosten.plusMonate(KO.monat, i - 11));
+    const aus = monate.map(m => pa.get(m) || 0), ein = monate.map(m => pe.get(m) || 0), mitEin = ein.some(v => v > 0);
     const box = $('koDiagramm'), W = Math.max(280, box.clientWidth || 600), H = 210, L = 52, R = 8, O = 22, U = 26, pw = W - L - R, ph = H - O - U;
-    const hoch = Math.max(...werte, KO.schnittWert || 0, 1), roh = hoch / 4, mag = 10 ** Math.floor(Math.log10(roh)), schritt = [1, 2, 2.5, 5, 10].map(f => f * mag).find(x => x >= roh), max = schritt * Math.ceil(hoch / schritt);
-    const y = (v) => O + ph - v / max * ph, spalte = pw / 12, bw = Math.min(28, spalte * 0.62), eng = W < 460;
-    let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Ausgaben der letzten 12 Monate bis ${Kosten.name(KO.monat)}">`;
+    const hoch = Math.max(...aus, ...ein, KO.schnittWert || 0, 1), roh = hoch / 4, mag = 10 ** Math.floor(Math.log10(roh)), schritt = [1, 2, 2.5, 5, 10].map(f => f * mag).find(x => x >= roh), max = schritt * Math.ceil(hoch / schritt);
+    const y = (v) => O + ph - v / max * ph, spalte = pw / 12, eng = W < 460, bw = mitEin ? Math.min(14, spalte * 0.34) : Math.min(28, spalte * 0.62);
+    const balken = (x0, v, kl) => { const h = v / max * ph, r = Math.min(4, h); return h > 0 ? `<path class="ko-balken ${kl}" pointer-events="none" d="M${x0},${O + ph} V${O + ph - h + r} Q${x0},${O + ph - h} ${x0 + r},${O + ph - h} H${x0 + bw - r} Q${x0 + bw},${O + ph - h} ${x0 + bw},${O + ph - h + r} V${O + ph} Z"/>` : ''; };
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Ausgaben${mitEin ? ' und Einnahmen' : ''} der letzten 12 Monate bis ${Kosten.name(KO.monat)}">`;
     for (let v = 0; v <= max + 1e-9; v += schritt) svg += `<line class="ko-gitter" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="achse" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${euroRund(v)}</text>`;
     monate.forEach((m, i) => {
-      const v = werte[i], cx = L + spalte * (i + 0.5), h = v / max * ph, r = Math.min(4, h), x0 = cx - bw / 2, gew = m === KO.monat;
-      svg += `<rect class="ko-treffer" data-ko-monat="${m}" x="${L + spalte * i}" y="${O}" width="${spalte}" height="${ph}" tabindex="0" role="button" aria-label="${Kosten.name(m)}: ${euro(v)}"/>`;
-      if (h > 0) svg += `<path class="ko-balken${gew ? ' gewaehlt' : ''}" pointer-events="none" d="M${x0},${O + ph} V${O + ph - h + r} Q${x0},${O + ph - h} ${x0 + r},${O + ph - h} H${x0 + bw - r} Q${x0 + bw},${O + ph - h} ${x0 + bw},${O + ph - h + r} V${O + ph} Z"/>`;
-      if (gew) svg += `<text class="ko-wert" x="${cx}" y="${O + ph - h - 6}" text-anchor="${i > 9 ? 'end' : 'middle'}">${euroRund(v)}</text>`;
+      const cx = L + spalte * (i + 0.5), gew = m === KO.monat, a = aus[i], e = ein[i];
+      const label = `${Kosten.name(m)}: Ausgaben ${euro(a)}${mitEin ? `, Einnahmen ${euro(e)}, Eigenanteil ${euro(a - e)}` : ''}`;
+      svg += `<rect class="ko-treffer" data-ko-monat="${m}" x="${L + spalte * i}" y="${O}" width="${spalte}" height="${ph}" tabindex="0" role="button" aria-label="${label}"/>`;
+      if (mitEin) svg += balken(cx - bw - 1, a, 'aus' + (gew ? ' gewaehlt' : '')) + balken(cx + 1, e, 'ein' + (gew ? ' gewaehlt' : ''));
+      else svg += balken(cx - bw / 2, a, 'aus' + (gew ? ' gewaehlt' : ''));
+      if (gew) svg += `<text class="ko-wert" x="${cx}" y="${y(Math.max(a, e)) - 6}" text-anchor="${i > 9 ? 'end' : 'middle'}">${euroRund(a)}</text>`;
       if (!eng || i % 2 === 1 || gew) svg += `<text class="achse" x="${cx}" y="${H - 8}" text-anchor="middle" font-weight="${gew ? 600 : 400}">${MONATE_KURZ[Number(m.slice(5)) - 1]}</text>`;
     });
     svg += `<line x1="${L}" x2="${W - R}" y1="${O + ph}" y2="${O + ph}" stroke="currentColor" stroke-opacity="0.35"/>`;
     if (KO.schnittWert > 0) svg += `<line class="ko-schnitt" x1="${L}" x2="${W - R}" y1="${y(KO.schnittWert)}" y2="${y(KO.schnittWert)}"/><text x="${L + 4}" y="${y(KO.schnittWert) - 6}" font-weight="600">Ø ${euroRund(KO.schnittWert)}</text>`;
     box.innerHTML = svg + '</svg><div class="ko-tipp" hidden></div>';
-    $('koVerlaufZusatz').textContent = '';
-    $('koTabelle').innerHTML = '<thead><tr><th>Monat</th><th>Ausgaben</th></tr></thead><tbody>' + monate.map((m, i) => `<tr><td>${Kosten.name(m)}</td><td>${euro(werte[i])}</td></tr>`).join('') + '</tbody>';
+    $('koLegende').innerHTML = mitEin ? '<span><i class="aus"></i>Ausgaben</span><span><i class="ein"></i>Einnahmen</span><span><i class="linie"></i>Ø Eigenanteil</span>' : '';
+    $('koTabelle').innerHTML = `<thead><tr><th>Monat</th><th>Ausgaben</th>${mitEin ? '<th>Einnahmen</th><th>Eigenanteil</th>' : ''}</tr></thead><tbody>` +
+      monate.map((m, i) => `<tr><td>${Kosten.name(m)}</td><td>${euro(aus[i])}</td>${mitEin ? `<td>${euro(ein[i])}</td><td>${euro(aus[i] - ein[i])}</td>` : ''}</tr>`).join('') + '</tbody>';
   },
   zeichneKategorien(liste) {
-    const k = Kosten.nachKategorie(liste);
-    $('koKatZusatz').textContent = k.length ? `${k.length} im ${Kosten.name(KO.monat, false)}` : '';
-    $('koKategorien').innerHTML = k.length ? k.map(x => `<li><span>${esc(x.kategorie)}</span><span class="betrag">${euro(x.betrag)} <span class="klein gedimmt">${Math.round(x.anteil * 100)} %</span></span><span class="spur-k" aria-hidden="true"><i style="width:${Math.max(2, x.anteil * 100)}%"></i></span></li>`).join('')
-      : `<li class="ko-leer">Keine Ausgaben im ${Kosten.name(KO.monat)}.</li>`;
+    const ka = Kosten.nachKategorie(liste.filter(x => x.art !== 'einnahme')), ke = Kosten.nachKategorie(liste.filter(x => x.art === 'einnahme'));
+    const zeile = (x, kl) => `<li><span>${esc(x.kategorie)}</span><span class="betrag">${euro(x.betrag)} <span class="klein gedimmt">${Math.round(x.anteil * 100)} %</span></span><span class="spur-k" aria-hidden="true"><i class="${kl}" style="width:${Math.max(2, x.anteil * 100)}%"></i></span></li>`;
+    $('koKatZusatz').textContent = ka.length ? `${ka.length} im ${Kosten.name(KO.monat, false)}` : '';
+    $('koKategorien').innerHTML = (ka.length ? ka.map(x => zeile(x, '')).join('') : `<li class="ko-leer">Keine Ausgaben im ${Kosten.name(KO.monat)}.</li>`)
+      + (ke.length ? `<li class="ko-zwischen"><b>Einnahmen</b></li>` + ke.map(x => zeile(x, 'ein')).join('') : '');
+  },
+  zeichnePersonen(liste) {
+    const p = Kosten.nachPerson(liste), ges = p.reduce((s, x) => s + x.bezahlt, 0);
+    $('koPersonenKarte').hidden = !p.length; if (!p.length) return;
+    $('koPersonenZusatz').textContent = Kosten.name(KO.monat, false);
+    $('koPersonen').innerHTML = p.map(x => `<li><span>${esc(x.person)}</span><span class="betrag">${euro(x.bezahlt)}${x.erhalten ? ` <span class="klein gedimmt">erhalten ${euro(x.erhalten)}</span>` : ''}</span><span class="spur-k" aria-hidden="true"><i style="width:${ges ? Math.max(2, x.bezahlt / ges * 100) : 0}%"></i></span></li>`).join('')
+      + `<li class="ko-leer klein">Ohne Tagebuch-Kosten und Einträge ohne Namen.</li>`;
   },
   zeichneListe(liste) {
-    $('koListeTitel').textContent = `Ausgaben ${Kosten.name(KO.monat)}`; $('koListeZusatz').textContent = liste.length ? euro(Kosten.summe(liste)) : 'keine';
-    const alle = !KO.pferd(), q = { manuell: '', monatlich: 'monatlich', tagebuch: 'Tagebuch' };
-    $('koListe').innerHTML = liste.length ? [...liste].reverse().map(x => `<li><span class="tag">${x.datum.slice(8, 10)}.${x.datum.slice(5, 7)}.</span>
-      <div class="was"><b>${esc(x.kategorie)}</b>${q[x.quelle] ? `<span class="quelle">${q[x.quelle]}</span>` : ''}<span>${esc([alle ? x.pferd : '', x.notiz].filter(Boolean).join(' · '))}</span></div><span class="betrag">${euro(x.betrag)}</span>
+    $('koListeTitel').textContent = `Einträge ${Kosten.name(KO.monat)}`; $('koListeZusatz').textContent = liste.length ? `${liste.length}` : 'keine';
+    const alle = !KO.pferd(), halten = (attr, id, text) => `<button class="knopf leise halten" type="button" ${attr}="${esc(id)}" title="1 s halten">${text}</button>`;
+    const marke = (x) => [x.art === 'einnahme' ? 'Einnahme' : '', x.quelle === 'monatlich' ? 'monatlich' : '', x.quelle === 'tagebuch' ? 'Tagebuch' : '',
+      x.quelle === 'verteilt' ? `Anteil ${x.anteil}/${x.anteile} von ${euro(x.gesamt)}` : '', x.quelle === 'anschaffung' ? `hält ${x.anteile} Monate` : ''].filter(Boolean).map(t => `<span class="quelle">${t}</span>`).join('');
+    $('koListe').innerHTML = liste.length ? [...liste].reverse().map(x => `<li><div class="kopf"><b>${esc(x.kategorie)}</b><span class="betrag">${x.art === 'einnahme' ? '+ ' : ''}${euro(x.betrag)}</span></div>
+      <div class="unter">${esc([`${x.datum.slice(8, 10)}.${x.datum.slice(5, 7)}.`, alle ? x.pferd : '', x.person, x.notiz].filter(Boolean).join(' · '))}</div>${marke(x) ? `<div class="marken">${marke(x)}</div>` : ''}
       <div class="aktionen">${x.quelle === 'tagebuch' ? `<button class="knopf leise" type="button" data-ko-tagebuch="${esc(x.ref)}">Im Tagebuch öffnen</button>`
-        : x.quelle === 'monatlich' ? `<button class="knopf leise halten" type="button" data-ko-beenden="${esc(x.ref)}" title="Zum Beenden 1 s halten">Ab hier beenden (halten)</button><button class="knopf leise halten" type="button" data-ko-loeschen="${esc(x.ref)}" title="Zum Löschen 1 s halten">Ganz löschen (halten)</button>`
-        : `<button class="knopf leise halten" type="button" data-ko-loeschen="${esc(x.ref)}" title="Zum Löschen 1 s halten">Löschen (halten)</button>`}</div></li>`).join('')
-      : `<li class="ko-leer">Noch nichts erfasst. Ausgaben oben unter „Ausgabe erfassen“ eintragen oder im Tagebuch bei einem Ereignis die Kosten angeben.</li>`;
+        : x.quelle === 'monatlich' ? halten('data-ko-beenden', x.ref, 'Ab hier beenden (halten)') + halten('data-ko-loeschen', x.ref, 'Ganz löschen (halten)')
+        : halten('data-ko-loeschen', x.ref, x.quelle === 'verteilt' ? 'Ganz löschen (halten)' : 'Löschen (halten)')}</div></li>`).join('')
+      : `<li class="ko-leer">Noch nichts eingetragen. Ausgaben und Einnahmen oben unter „Eintragen“ erfassen oder im Tagebuch bei einem Ereignis die Kosten angeben.</li>`;
     staffeln($('koListe'));
     // R21: Löschen und Beenden per Halten
-    $('koListe').querySelectorAll('[data-ko-loeschen]').forEach(b => b.__aktion = () => { const a = KO.ausgaben.find(z => z.id === b.dataset.koLoeschen); KO.ausgaben = KO.ausgaben.filter(z => z.id !== b.dataset.koLoeschen); KO.speichere(); KO.zeichne(); protokoll(`Kosten: ${a?.kategorie || 'Ausgabe'} gelöscht`); });
+    $('koListe').querySelectorAll('[data-ko-loeschen]').forEach(b => b.__aktion = () => { const a = KO.ausgaben.find(z => z.id === b.dataset.koLoeschen); KO.loesche(b.dataset.koLoeschen); KO.zeichne(); protokoll(`Kosten: ${a?.kategorie || 'Eintrag'} gelöscht`); });
     $('koListe').querySelectorAll('[data-ko-beenden]').forEach(b => b.__aktion = () => { const a = KO.ausgaben.find(z => z.id === b.dataset.koBeenden); if (!a) return;
-      const bis = Kosten.plusMonate(KO.monat, -1); if (bis < Kosten.monat(a.datum)) KO.ausgaben = KO.ausgaben.filter(z => z !== a); else a.bis = bis;
-      KO.speichere(); KO.zeichne(); protokoll(`Kosten: ${a.kategorie} läuft ab ${Kosten.name(KO.monat)} nicht mehr`); });
+      const bis = Kosten.plusMonate(KO.monat, -1); if (bis < Kosten.monat(a.datum)) KO.loesche(a.id); else { a.bis = bis; a.geaendert = Date.now(); KO.speichere(); }
+      KO.zeichne(); protokoll(`Kosten: ${a.kategorie} läuft ab ${Kosten.name(KO.monat)} nicht mehr`); });
   },
   hinzu() {
-    const betrag = Kosten.betrag($('koBetrag').value), pferd = $('koNeuPferd').value === '__neu' ? $('koNeuPferdName').value.trim() : $('koNeuPferd').value;
+    const art = KO.art(), betrag = Kosten.betrag($('koBetrag').value), pferd = $('koNeuPferd').value === '__neu' ? $('koNeuPferdName').value.trim() : $('koNeuPferd').value;
     let kat = $('koKategorie').value; if (kat === '__neu') kat = $('koKategorieNeu').value.trim();
-    const fehler = !pferd ? 'Bitte ein Pferd angeben.' : !kat ? 'Bitte einen Namen für die Kategorie angeben.' : !Number.isFinite(betrag) || betrag === 0 ? 'Bitte einen Betrag eintragen, z. B. 89,90.' : '';
+    let person = $('koPerson').value; if (person === '__neu') person = $('koPersonNeu').value.trim();
+    const fehler = !pferd ? 'Bitte ein Pferd angeben.' : !kat ? 'Bitte einen Namen für die Kategorie angeben.' : !Number.isFinite(betrag) || betrag <= 0 ? 'Bitte einen Betrag eintragen, z. B. 89,90.' : '';
     if (fehler) { $('koHinweis').textContent = fehler; return; }
-    if (!KO.kategorien().includes(kat)) KO.eigeneKat.push(kat);
+    if (!KO.kategorien(art).includes(kat)) (art === 'einnahme' ? KO.eigeneEin : KO.eigeneKat).push(kat);
     if (!TB.pferde().includes(pferd)) speicher.schreib('pferde', [...new Set([...speicher.lies('pferde', []), pferd])]);
-    const datum = $('koDatum').value || TB.heute(), monatlich = $('koMonatlich').checked;
-    KO.ausgaben.push({ id: 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), datum, pferd, kategorie: kat, betrag, notiz: $('koNotiz').value.trim(), monatlich, bis: monatlich && $('koBis').value ? $('koBis').value : '' });
-    KO.speichere(); speicher.schreib('kosten.letzteKategorie', kat);
+    const datum = $('koDatum').value || TB.heute(), monatlich = $('koMonatlich').checked, verteilen = monatlich ? 1 : Number($('koVerteilen').value) || 1;
+    KO.ausgaben.push({ id: 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), art, datum, pferd, kategorie: kat, betrag, person, notiz: $('koNotiz').value.trim(),
+      monatlich, bis: monatlich && $('koBis').value ? $('koBis').value : '', verteilen, erfasstVon: KO.ich(), geaendert: Date.now() });
+    KO.speichere(); speicher.schreib('kosten.letzteKategorie.' + art, kat);
     if (Kosten.monat(datum) <= KO.heute()) KO.monat = Kosten.monat(datum);
-    $('koBetrag').value = ''; $('koNotiz').value = ''; $('koKategorieNeu').value = ''; $('koKategorieNeu').hidden = true; $('koNeuPferdName').hidden = true;
+    $('koBetrag').value = ''; $('koNotiz').value = ''; $('koKategorieNeu').value = ''; $('koPersonNeu').value = ''; $('koVerteilen').value = '1';
     if (KO.pferd() && KO.pferd() !== pferd) $('koPferd').value = pferd;
-    KO.zeichne(); $('koKategorie').value = kat; $('koNeuPferd').value = pferd;
+    KO.zeichne(); $('koKategorie').value = kat; $('koNeuPferd').value = pferd; $('koPerson').value = person;
     const k = $('koHinzu'); k.style.minWidth = k.offsetWidth + 'px'; k.textContent = 'Hinzugefügt ✓';
-    $('koHinweis').textContent = `${euro(betrag)} · ${kat}${monatlich ? ' · monatlich' : ''}`; setTimeout(() => { k.textContent = 'Hinzufügen'; }, 1600);
-    protokoll(`Kosten: ${euro(betrag)} für ${kat} (${pferd}) erfasst`);
+    $('koHinweis').textContent = `${art === 'einnahme' ? '+ ' : ''}${euro(betrag)} · ${kat}${monatlich ? ' · monatlich' : verteilen > 1 ? ` · auf ${verteilen} Monate verteilt` : ''}`; setTimeout(() => { k.textContent = 'Hinzufügen'; }, 1600);
+    protokoll(`Kosten: ${art === 'einnahme' ? 'Einnahme' : 'Ausgabe'} ${euro(betrag)} für ${kat} (${pferd}) erfasst`);
+  },
+  // --- Abgleich: Kosten als Link teilen (komprimiert, Base64url im #-Teil, wird nicht an den Server geschickt) ---
+  async packe() {
+    const json = JSON.stringify({ v: 1, von: KO.ich(), t: Date.now(), e: KO.ausgaben, k: KO.eigeneKat, ke: KO.eigeneEin, g: KO.geloescht });
+    let bytes = new TextEncoder().encode(json), pre = 'j';
+    if (window.CompressionStream) { try { bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); pre = 'z'; } catch { } }
+    let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return pre + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  },
+  async entpacke(code) {
+    const pre = code[0], b64 = code.slice(1).replace(/-/g, '+').replace(/_/g, '/'), bin = atob(b64 + '==='.slice((b64.length + 3) % 4));
+    let bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    if (pre === 'z') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    return JSON.parse(new TextDecoder().decode(bytes));
+  },
+  async teilen() {
+    const code = await KO.packe(), link = location.href.split('#')[0] + '#kosten=' + code, n = KO.ausgaben.length;
+    const text = `Gangbild – Kosten von ${KO.ich() || 'mir'} (${n} ${n === 1 ? 'Eintrag' : 'Einträge'}). Zum Übernehmen in Gangbild unter Kosten → „Mit anderem Handy abgleichen“ einfügen:\n${link}`;
+    try { if (navigator.share) { await navigator.share({ title: 'Gangbild – Kosten', text }); $('koTeilenInfo').textContent = 'Geteilt ✓'; return; } }
+    catch (err) { if (err?.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); $('koTeilenInfo').textContent = 'Link kopiert ✓ – jetzt z. B. in WhatsApp einfügen'; }
+    catch { $('koEinfuegen').value = text; $('koEinfuegen').select(); $('koTeilenInfo').textContent = 'Kopieren nicht erlaubt – Text steht unten markiert, bitte selbst kopieren'; }
+  },
+  async uebernehmen(text) {
+    const treffer = String(text || '').match(/kosten=([jz][A-Za-z0-9_-]+)/) || String(text || '').trim().match(/^([jz][A-Za-z0-9_-]{20,})$/);
+    if (!treffer) { $('koUebernehmenInfo').textContent = 'Kein Gangbild-Link gefunden.'; return false; }
+    let d; try { d = await KO.entpacke(treffer[1]); } catch { $('koUebernehmenInfo').textContent = 'Der Link ist unvollständig oder beschädigt – bitte komplett kopieren.'; return false; }
+    const z = Kosten.zusammenfuehren(KO.ausgaben, KO.geloescht, d.e || [], d.g || []);
+    KO.ausgaben = z.liste; KO.geloescht = z.geloescht;
+    for (const k of d.k || []) if (!KO.eigeneKat.includes(k)) KO.eigeneKat.push(k);
+    for (const k of d.ke || []) if (!KO.eigeneEin.includes(k)) KO.eigeneEin.push(k);
+    for (const p of new Set((d.e || []).map(a => a.pferd).filter(Boolean))) if (!TB.pferde().includes(p)) speicher.schreib('pferde', [...new Set([...speicher.lies('pferde', []), p])]);
+    KO.speichere(); KO.zeichne();
+    const info = `${d.von ? `Von ${d.von}` : 'Übernommen'}: ${z.neu} neu, ${z.aktualisiert} aktualisiert, ${z.entfernt} gelöscht` + (z.neu + z.aktualisiert + z.entfernt ? ' ✓' : ' – war schon alles da');
+    $('koUebernehmenInfo').textContent = info; protokoll('Kosten-Abgleich: ' + info); return true;
   }
 };
 $('koPferd').addEventListener('change', () => { speicher.schreib('kosten.pferd', $('koPferd').value); KO.zeichne(); });
 $('koZurueck').addEventListener('click', () => { KO.monat = Kosten.plusMonate(KO.monat, -1); KO.zeichne(); });
 $('koVor').addEventListener('click', () => { KO.monat = Kosten.plusMonate(KO.monat, 1); KO.zeichne(); });
-document.querySelectorAll('input[name="koZeitraum"]').forEach(r => r.addEventListener('change', () => { speicher.schreib('kosten.zeitraum', KO.zeitraum()); KO.zeichne(); }));
-{ const z = speicher.lies('kosten.zeitraum', '12'), r = document.querySelector(`input[name="koZeitraum"][value="${z}"]`); if (r) r.checked = true; }
+for (const [name, key, std] of [['koZeitraum', 'kosten.zeitraum', '12'], ['koModus', 'kosten.modus', 'verteilt']]) {
+  const r = document.querySelector(`input[name="${name}"][value="${speicher.lies(key, std)}"]`); if (r) r.checked = true;
+  document.querySelectorAll(`input[name="${name}"]`).forEach(x => x.addEventListener('change', () => { speicher.schreib(key, x.value); KO.zeichne(); }));
+}
+document.querySelectorAll('input[name="koArt"]').forEach(x => x.addEventListener('change', () => KO.fuelleKategorien()));
 $('koNeuPferd').addEventListener('change', () => { $('koNeuPferdName').hidden = $('koNeuPferd').value !== '__neu'; if (!$('koNeuPferdName').hidden) $('koNeuPferdName').focus(); });
 $('koKategorie').addEventListener('change', () => { $('koKategorieNeu').hidden = $('koKategorie').value !== '__neu'; if (!$('koKategorieNeu').hidden) $('koKategorieNeu').focus(); });
-$('koMonatlich').addEventListener('change', () => { $('koBisFeld').hidden = !$('koMonatlich').checked; });
+$('koPerson').addEventListener('change', () => { $('koPersonNeu').hidden = $('koPerson').value !== '__neu'; if (!$('koPersonNeu').hidden) $('koPersonNeu').focus(); });
+$('koMonatlich').addEventListener('change', () => { $('koBisFeld').hidden = !$('koMonatlich').checked; $('koVerteilenFeld').hidden = $('koMonatlich').checked; });
 $('koHinzu').addEventListener('click', () => KO.hinzu());
 $('koBetrag').addEventListener('keydown', (e) => { if (e.key === 'Enter') KO.hinzu(); });
+$('koIch').addEventListener('change', () => { speicher.schreib('kosten.ich', $('koIch').value.trim()); KO.zeichne(); });
+$('koTeilen').addEventListener('click', () => KO.teilen());
+$('koUebernehmen').addEventListener('click', async () => { if (await KO.uebernehmen($('koEinfuegen').value)) $('koEinfuegen').value = ''; });
 $('koCsv').addEventListener('click', () => herunterladen(`gangbild_kosten_${KO.pferd() || 'alle'}_${TB.heute()}.csv`, '﻿' + Kosten.csv(KO.posten()), 'text/csv'));
 $('koListe').addEventListener('click', (e) => { const b = e.target.closest('[data-ko-tagebuch]'); if (!b) return; const [p, d] = b.dataset.koTagebuch.split('|');
   zeige('tagebuch'); $('tbDatum').value = d; if (![...$('tbPferd').options].some(o => o.value === p)) TB.fuellePferde(); $('tbPferd').value = p; $('tbNeuFeld').hidden = true; TB.lade(); });
+// Link mit #kosten=… geöffnet → direkt übernehmen (nur in dem Browser, in dem der Link aufgeht)
+const kostenAusLink = () => { if (!location.hash.startsWith('#kosten=')) return; const h = location.hash;
+  try { history.replaceState(null, '', location.href.split('#')[0]); } catch { }
+  setTimeout(async () => { zeige('kosten'); const ab = document.querySelector('details[data-klapp="ko-abgleich"]'); if (ab) ab.open = true; await KO.uebernehmen(h); ab?.scrollIntoView({ block: 'start' }); }, 300); };
+kostenAusLink(); window.addEventListener('hashchange', kostenAusLink);
 // Diagramm: Tipp/Hover zeigt den Wert, Antippen wählt den Monat
 (() => {
   const box = $('koDiagramm'), tipp = (r) => { const t = box.querySelector('.ko-tipp'); if (!t) return; if (!r) { t.hidden = true; return; }
@@ -1264,11 +1354,11 @@ $('koListe').addEventListener('click', (e) => { const b = e.target.closest('[dat
     t.style.left = Math.min(br.width - 70, Math.max(70, rr.left - br.left + rr.width / 2)) + 'px'; t.style.top = (rr.top - br.top + 14) + 'px'; };
   box.addEventListener('pointerover', (e) => { const r = e.target.closest('[data-ko-monat]'); if (r && e.pointerType === 'mouse') tipp(r); });
   box.addEventListener('pointerleave', () => tipp(null));
-  box.addEventListener('focusin', (e) => { const r = e.target.closest('[data-ko-monat]'); if (r) tipp(r); });
+  box.addEventListener('focusin', (e) => { const r = e.target.closest('[data-ko-monat]'); if (r && r.matches(':focus-visible')) tipp(r); });
   box.addEventListener('focusout', () => tipp(null));
-  const waehle = (r) => { KO.monat = r.dataset.koMonat; KO.zeichne(); box.querySelector(`[data-ko-monat="${KO.monat}"]`)?.focus({ preventScroll: true }); };
+  const waehle = (r, tastatur) => { KO.monat = r.dataset.koMonat; KO.zeichne(); if (tastatur) box.querySelector(`[data-ko-monat="${KO.monat}"]`)?.focus({ preventScroll: true }); };
   box.addEventListener('click', (e) => { const r = e.target.closest('[data-ko-monat]'); if (r) waehle(r); });
-  box.addEventListener('keydown', (e) => { const r = e.target.closest('[data-ko-monat]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); waehle(r); } });
+  box.addEventListener('keydown', (e) => { const r = e.target.closest('[data-ko-monat]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); waehle(r, true); } });
   let breite = 0; new ResizeObserver(() => { const w = box.clientWidth; if (w && Math.abs(w - breite) > 4 && !$('ansicht-kosten').hidden) { breite = w; KO.zeichneDiagramm(KO.posten()); } }).observe(box);
 })();
 
