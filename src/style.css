@@ -432,3 +432,51 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 .vorschlaege { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .vorschlaege:empty { display: none; }
 .vorschlaege .chip { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+
+/* ---------- Kosten ---------- */
+.raster > .breit { grid-column: 1 / -1; }
+.ko-steuer { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; justify-content: space-between; }
+.ko-steuer .feld { min-width: 160px; }
+.monatswahl { display: flex; align-items: center; gap: 8px; }
+.monatswahl #koMonat { min-width: 9.5em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.knopf.rund { width: 48px; min-height: 48px; padding: 0; justify-content: center; }
+.knopf.rund svg { width: 18px; height: 18px; }
+.schalter-zeile { display: flex; gap: 8px; align-items: center; min-height: 48px; }
+.schalter-zeile input { width: 20px; height: 20px; flex: none; accent-color: var(--fokus); }
+.ko-kacheln .wert { font-size: 26px; }
+.ko-diagramm { position: relative; }
+.ko-diagramm svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ko-diagramm text { fill: currentColor; font-size: 11px; font-variant-numeric: tabular-nums; }
+.ko-diagramm .achse { opacity: var(--gedimmt); }
+.ko-gitter { stroke: var(--linie); stroke-width: 1; }
+.ko-balken { fill: var(--serie3); transition: opacity var(--dauer) var(--ease); }
+.ko-balken.gewaehlt { stroke: var(--text); stroke-width: 2; paint-order: stroke; }
+.ko-treffer { fill: transparent; cursor: pointer; }
+.ko-treffer:hover + .ko-balken, .ko-treffer:focus-visible + .ko-balken { opacity: 0.8; }
+.ko-treffer:focus-visible { outline: none; stroke: var(--fokus); stroke-width: 2; }
+.ko-schnitt { stroke: var(--text); stroke-width: 2; stroke-dasharray: 6 4; opacity: 0.7; }
+.ko-wert { font-weight: 600; }
+.ko-tipp { position: absolute; pointer-events: none; transform: translate(-50%, -100%); padding: 4px 8px; border-radius: 8px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  background: var(--overlay-grund); color: var(--overlay-text); font-variant-numeric: tabular-nums; }
+.ko-tabelle { margin-top: 8px; }
+.ko-tabelle summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.ko-tabelle table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ko-tabelle td, .ko-tabelle th { padding: 4px 8px; border-bottom: 1px solid var(--linie); text-align: left; }
+.ko-tabelle td:last-child, .ko-tabelle th:last-child { text-align: right; }
+.ko-kategorien, .ko-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ko-kategorien li { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: baseline; }
+.ko-kategorien .betrag, .ko-liste .betrag { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ko-kategorien .spur-k { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--flaeche-tief); overflow: hidden; }
+.ko-kategorien .spur-k i { display: block; height: 100%; border-radius: 4px; background: var(--serie3); }
+.ko-liste li { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 16px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--linie); }
+.ko-liste li:last-child { border-bottom: 0; }
+.ko-liste .tag { font-variant-numeric: tabular-nums; font-size: 13px; opacity: var(--gedimmt); min-width: 3em; }
+.ko-liste .was { min-width: 0; }
+.ko-liste .was b { font-weight: 600; }
+.ko-liste .was span { display: block; font-size: 13px; opacity: var(--gedimmt); overflow-wrap: anywhere; }
+.ko-liste .quelle { display: inline-block; margin-left: 8px; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--linie); vertical-align: 1px; }
+.ko-liste .aktionen { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.ko-liste .aktionen .knopf { min-height: 40px; }
+.ko-leer { opacity: var(--gedimmt); padding: 8px 0; }
+@media (max-width: 600px) { .ko-steuer > * { width: 100%; } .monatswahl { display: grid; grid-template-columns: 48px 1fr 48px; } .monatswahl #koMonat { min-width: 0; } }
+#ansicht-kosten .segmente { display: grid; grid-template-columns: repeat(4, 1fr); } #ansicht-kosten .segmente label { justify-content: center; text-align: center; padding-inline: 2px; white-space: nowrap; font-size: 14px; }

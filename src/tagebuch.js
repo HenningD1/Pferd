@@ -184,11 +184,14 @@ const TB_DETAILS_EIGEN = [
   { id: 'wer', name: 'Durchgeführt von', typ: 'liste', pool: 'person' },
   { id: 'details', name: 'Details', typ: 'text' }
 ];
+// Jedes Ereignis bekommt ein Kostenfeld; die Beträge erscheinen automatisch im Kostenrechner
+const TB_KOSTENFELD = { id: 'kosten', name: 'Kosten (€)', typ: 'betrag', platz: 'z. B. 85,00' };
+for (const liste of [...Object.values(TB_EREIGNIS_DETAILS), TB_DETAILS_EIGEN]) liste.push(TB_KOSTENFELD);
 Tagebuch.detailFelder = (ev) => TB_EREIGNIS_DETAILS[ev] || TB_DETAILS_EIGEN;
 Tagebuch.detailText = (e, ev) => {
   const d = (e.details || {})[ev] || {};
   return Tagebuch.detailFelder(ev).map(f => { let v = d[f.id]; if (Array.isArray(v)) v = v.join(', '); if (v == null || v === '') return '';
-    if (f.typ === 'datum') v = new Date(v + 'T12:00').toLocaleDateString('de-DE'); return (f.typ === 'liste' && f.id !== 'wer') || f.id === 'wer' ? v : `${f.name}: ${v}`; }).filter(Boolean).join(', ');
+    if (f.typ === 'datum') v = new Date(v + 'T12:00').toLocaleDateString('de-DE'); if (f.typ === 'betrag') return `${v} €`; return (f.typ === 'liste' && f.id !== 'wer') || f.id === 'wer' ? v : `${f.name}: ${v}`; }).filter(Boolean).join(', ');
 };
 // Vorschläge für ein Listenfeld: Vorwahl + alles, was früher in Feldern mit demselben Vorrat eingetragen wurde
 Tagebuch.vorschlaege = (eintraege, feld) => {

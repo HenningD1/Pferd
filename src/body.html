@@ -15,6 +15,7 @@
       <li data-reiter="verlauf"><button class="eintrag" data-ziel="verlauf" title="Zeitstrahl"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="label">Zeitstrahl</span></button></li>
       <li data-reiter="regeln"><button class="eintrag" data-ziel="regeln" title="Regelwerk"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg><span class="label">Regelwerk</span></button></li>
       <li data-reiter="tagebuch"><button class="eintrag" data-ziel="tagebuch" title="Tagebuch"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h12M9 8h6M9 11h4"/></svg><span class="label">Tagebuch</span></button></li>
+      <li data-reiter="kosten"><button class="eintrag" data-ziel="kosten" title="Kosten"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.6a4 4 0 1 0 0 6.8M7.5 10.6h6M7.5 13.4h6"/></svg><span class="label">Kosten</span></button></li>
       <li data-reiter="anleitung"><button class="eintrag" data-ziel="anleitung" title="Anleitung"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"/></svg><span class="label">Anleitung</span></button></li>
       <li data-reiter="protokoll"><button class="eintrag" id="protokollKnopf" aria-expanded="false" aria-controls="protokollPanel" title="Ablaufprotokoll"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="label">Protokoll</span><span class="zaehler" id="zaehlerFehler" hidden>0</span></button></li>
     </ul>
@@ -253,6 +254,58 @@
     </section>
 
     <!-- ===================== EINSTELLUNGEN ===================== -->
+    <section id="ansicht-kosten" class="ansicht" aria-labelledby="t-kosten" hidden>
+      <div class="seite-kopf"><h1 id="t-kosten">Kosten</h1><p class="gedimmt">Ausgaben je Pferd erfassen. Kosten aus den Ereignis-Menüs im Tagebuch (Tierarzt, Hufschmied …) kommen automatisch dazu.</p></div>
+      <div class="karte">
+        <div class="ko-steuer">
+          <label class="feld">Pferd<select id="koPferd"></select></label>
+          <div class="monatswahl" role="group" aria-label="Monat">
+            <button class="knopf rund" id="koZurueck" type="button" aria-label="Vormonat"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+            <span id="koMonat" aria-live="polite"></span>
+            <button class="knopf rund" id="koVor" type="button" aria-label="Nächster Monat"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+          </div>
+        </div>
+        <div class="kacheln ko-kacheln">
+          <div class="kachel"><span class="name" id="koMonatName">Dieser Monat</span><span class="wert" id="koSumme">–</span><span class="klein gedimmt" id="koSummeInfo"></span></div>
+          <div class="kachel"><span class="name">Ø pro Monat</span><span class="wert" id="koSchnitt">–</span><span class="klein gedimmt" id="koSchnittInfo"></span></div>
+          <div class="kachel"><span class="name" id="koJahrName">Dieses Jahr</span><span class="wert" id="koJahr">–</span><span class="klein gedimmt" id="koJahrInfo"></span></div>
+        </div>
+        <div class="segmente" role="radiogroup" aria-label="Zeitraum für den Durchschnitt">
+          <label><input type="radio" name="koZeitraum" value="3">3 Mon.</label>
+          <label><input type="radio" name="koZeitraum" value="6">6 Mon.</label>
+          <label><input type="radio" name="koZeitraum" value="12" checked>12 Mon.</label>
+          <label><input type="radio" name="koZeitraum" value="alle">Gesamt</label>
+        </div>
+      </div>
+      <details class="karte aufklapp-karte" data-klapp="ko-neu" id="koNeuKarte">
+        <summary><h2>Ausgabe erfassen</h2><span class="klein gedimmt karte-zusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <div class="raster">
+          <label class="feld">Datum<input type="date" id="koDatum"></label>
+          <label class="feld">Pferd<select id="koNeuPferd"></select><input type="text" id="koNeuPferdName" placeholder="Name des Pferdes" hidden></label>
+          <label class="feld">Kategorie<select id="koKategorie"></select><input type="text" id="koKategorieNeu" placeholder="Name der Kategorie" hidden></label>
+          <label class="feld">Betrag (€)<input type="text" id="koBetrag" inputmode="decimal" autocomplete="off" placeholder="z. B. 89,90"></label>
+          <label class="feld breit">Notiz<input type="text" id="koNotiz" autocomplete="off" placeholder="z. B. Heu 10 Ballen, Haftpflicht"></label>
+          <label class="schalter-zeile breit"><input type="checkbox" id="koMonatlich"> Monatlich wiederkehrend, z. B. Stallmiete oder Versicherung</label>
+          <label class="feld" id="koBisFeld" hidden>Endet nach Monat (optional)<input type="month" id="koBis"></label>
+        </div>
+        <div class="zeile"><button class="knopf primaer" id="koHinzu" type="button">Hinzufügen</button><span class="klein gedimmt" id="koHinweis" aria-live="polite"></span></div>
+      </details>
+      <details class="karte aufklapp-karte" data-klapp="ko-verlauf">
+        <summary><h2>Monatsverlauf</h2><span class="klein gedimmt karte-zusatz" id="koVerlaufZusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <div class="ko-diagramm" id="koDiagramm"></div>
+        <p class="klein gedimmt">Balken antippen, um den Monat zu wählen. Gestrichelte Linie: Ø pro Monat im gewählten Zeitraum.</p>
+        <details class="ko-tabelle"><summary class="klein">Als Tabelle</summary><table id="koTabelle"></table></details>
+      </details>
+      <details class="karte aufklapp-karte" data-klapp="ko-kategorien">
+        <summary><h2>Nach Kategorie</h2><span class="klein gedimmt karte-zusatz" id="koKatZusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <ul class="ko-kategorien" id="koKategorien"></ul>
+      </details>
+      <details class="karte aufklapp-karte" data-klapp="ko-liste">
+        <summary><h2 id="koListeTitel">Ausgaben</h2><span class="klein gedimmt karte-zusatz" id="koListeZusatz"></span><span class="klapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+        <ul class="ko-liste" id="koListe"></ul>
+        <div class="zeile"><button class="knopf" id="koCsv" type="button">CSV exportieren</button><span class="klein gedimmt">Die Ausgaben sind auch in der Tagebuch-Sicherung (.gangbild) enthalten.</span></div>
+      </details>
+    </section>
     <section id="ansicht-einstellungen" class="ansicht" aria-labelledby="t-einst" hidden>
       <div class="seite-kopf"><h1 id="t-einst">Einstellungen</h1><p class="gedimmt">Karten antippen zum Auf- und Zuklappen.</p></div>
       <details class="karte aufklapp-karte" id="einstLeiste" data-merken="einst.leiste">

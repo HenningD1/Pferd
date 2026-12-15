@@ -19,6 +19,7 @@ html = f'''<!DOCTYPE html>
 {(s/'gang.js').read_text()}
 {(s/'boxlogik.js').read_text()}
 {(s/'tagebuch.js').read_text()}
+{(s/'kosten.js').read_text()}
 {(s/'app.js').read_text()}
 </script>
 </body>
